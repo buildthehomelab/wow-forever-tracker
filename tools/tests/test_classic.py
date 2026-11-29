@@ -110,6 +110,9 @@ class Pack(unittest.TestCase):
                      299: {'ResistanceHoly': 0, 'ResistanceFire': 0, 'ResistanceNature': 0, 'ResistanceFrost': 0, 'ResistanceShadow': 0, 'ResistanceArcane': 0}}
         self.assertEqual(classicdb_pack.resistances(creatures), ({'11502': [0, 0, 15, 15, 15, 15]}, [299]))
         self.assertEqual(classicdb_pack.resistances({299: {'Name': 'Young Wolf'}}), ({}, []), 'no columns: nothing said')
+        self.assertEqual(classicdb_pack.immunities({1: {'MechanicImmuneMask': 1, 'SchoolImmuneMask': 0}, 2: {'MechanicImmuneMask': 0, 'SchoolImmuneMask': 0}}),
+                         {'1': [1, 0]})
+        self.assertEqual(classicdb_pack.immunities({1: {'Name': 'x'}}), {}, 'no columns: nothing said')
 
     def test_the_file_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:

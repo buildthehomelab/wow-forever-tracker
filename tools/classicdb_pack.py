@@ -33,6 +33,11 @@ few hundred kB of gzipped JSON holding:
                                                                   ResistanceArcane, schools 1 to 6 as
                                                                   creature_template_resistance numbers them
     resists_nothing [creature]                                    every other creature it knows: all six are 0
+    immunities  {creature: [mechanic mask, school mask]}          the creatures immune to a mechanic or a school
+                                                                  (immunities(), format 6): MechanicImmuneMask (bit
+                                                                  mechanic - 1) and SchoolImmuneMask (bit school,
+                                                                  0 physical ... 6 arcane); any other creature it knows
+                                                                  (resistances, resists_nothing) is immune to nothing
 
 and the names of the creatures, objects and quests it mentions. The website's Imports page takes the pack
 (docs/SOURCES.md).
@@ -167,6 +172,23 @@ def resistances(creatures):
         else:
             nothing.append(entry)
     return resisting, nothing
+
+
+# creature_template's immunity masks: mechanics (bit mechanic - 1), schools (bit school: 0 physical ... 6 arcane)
+IMMUNITIES = ('MechanicImmuneMask', 'SchoolImmuneMask')
+
+
+def immunities(creatures):
+    """{'entry': [mechanic mask, school mask]} of the creatures immune to something, or {} when the dump has no
+    immunity columns. A creature the dump knows (resistances()) and that is not here is immune to nothing."""
+    if not any(column in c for c in creatures.values() for column in IMMUNITIES):
+        return {}
+    out = {}
+    for entry, c in sorted(creatures.items()):
+        masks = [whole(c.get(column)) for column in IMMUNITIES]
+        if any(masks):
+            out[str(entry)] = masks
+    return out
 
 
 def terms(entry, conditions, negate=False, depth=0):
@@ -470,7 +492,7 @@ def pack(tables, today=None):
     named_objects = {e for k, e, *_ in talk if k == 'go'} | {e for k, e, *_ in drops if k == 'go'}
     objects = {str(whole(g.get('entry'))): str(g.get('name') or '') for g in tables['gameobject_template'] if whole(g.get('entry')) in named_objects}
     resisting, nothing = resistances(creatures)
-    return {'format': 6, 'resistances': resisting, 'resists_nothing': nothing, 'never_spawned': never_spawned, 'event_only': event_only, 'holidays': events, 'talk': talk, 'talk_dropped': dropped, 'object_names': objects, 'drops': drops, 'sells': sells, 'world_drops': world, 'never_given': unsourced, 'source': 'cmangos classic-db', 'licence': 'GPL-3.0', 'version': version, 'made': today or datetime.date.today().isoformat(),
+    return {'format': 6, 'resistances': resisting, 'resists_nothing': nothing, 'immunities': immunities(creatures), 'never_spawned': never_spawned, 'event_only': event_only, 'holidays': events, 'talk': talk, 'talk_dropped': dropped, 'object_names': objects, 'drops': drops, 'sells': sells, 'world_drops': world, 'never_given': unsourced, 'source': 'cmangos classic-db', 'licence': 'GPL-3.0', 'version': version, 'made': today or datetime.date.today().isoformat(),
             'trainers': sorted(trainers), 'quests': quests, 'gossip': sorted(gossip),
             'npc_names': {str(npc): str(creatures[npc].get('Name') or '') for npc in sorted(npcs)},
             'quest_names': {str(whole(q.get('entry'))): str(q.get('Title') or '') for q in tables['quest_template'] if whole(q.get('entry')) in asked}}

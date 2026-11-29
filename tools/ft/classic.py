@@ -22,7 +22,7 @@ import json
 
 FORMATS = (1, 2, 3, 4, 5, 6)   # 2 adds the conversation lines (talk); 3 the drops, vendors and never-given items; 4 the event spawns;
 # 5 the creatures it never spawns (never_spawned) and those it spawns only for a world event (event_only);
-# 6 the creatures' six school resistances (resistances, resists_nothing), read by no analysis yet: the answers table holds them
+# 6 the creatures' six school resistances (resistances, resists_nothing) and immunities, read by no analysis yet: the answers table holds them
 TERMS = {'skill': 3, 'quest': 2, 'rep': 3, 'level': 2, 'knows': 2, 'lacks': 2}   # a term's kind and its length
 NEVER_LEARNED = 3   # SkillLineAbility.AcquireMethod
 

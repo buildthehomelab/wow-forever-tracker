@@ -81,6 +81,26 @@ Each creature the realm or VMaNGOS gives a resistance, the realm's six next to V
     LEFT JOIN world_ptr.creature_template AS t ON t.entry = c.entry
     ORDER BY verdict, c.entry
 
+**Immunities (format 6).** `immunities` gives each creature immune to a mechanic or a school its `[mechanic mask,
+school mask]`: VMaNGOS' `mechanic_immune_mask` and `school_immune_mask` of the 1.12 template (classic-db's
+`MechanicImmuneMask`, `SchoolImmuneMask`), in the masks of the 1.12 servers: bit *mechanic − 1* (1 charm, 2
+disorient, … 14 snare …) and bit *school* (0 physical, 1 holy … 6 arcane). A creature the pack knows (in `resistances`
+or `resists_nothing`) and not here is immune to nothing; a dump without the columns gives it empty. The import keeps
+it as one record (`pack.json#/immunities`). The latest VMaNGOS pack: 1,687 creatures. The realm keeps immunities as
+`creature_template.CreatureImmunitiesId`, a row of CreatureImmunities, not masks: the lookup puts them side by side,
+for each realm creature with one or with VMaNGOS immunities (same database note as above):
+
+    WITH pack AS (
+      SELECT data AS immune FROM ft_source_answers WHERE source = 'vmangos' AND kind = 'pack' AND ref = 'pack.json#/immunities' AND status <> 'gone'),
+    vmangos AS (
+      SELECT CAST(k.entry AS UNSIGNED) AS entry, JSON_EXTRACT(pack.immune, CONCAT('$."', k.entry, '"[0]')) AS mechanics,
+        JSON_EXTRACT(pack.immune, CONCAT('$."', k.entry, '"[1]')) AS schools
+      FROM pack, JSON_TABLE(JSON_KEYS(pack.immune), '$[*]' COLUMNS (entry VARCHAR(10) PATH '$')) AS k)
+    SELECT t.entry, t.name, t.CreatureImmunitiesId, v.mechanics AS vmangos_mechanic_mask, v.schools AS vmangos_school_mask
+    FROM world_ptr.creature_template AS t LEFT JOIN vmangos AS v ON v.entry = t.entry
+    WHERE t.CreatureImmunitiesId <> 0 OR v.entry IS NOT NULL
+    ORDER BY t.entry
+
 What follows holds for both; the examples are classic-db's.
 
 `python tools/classicdb_pack.py ClassicDB_1_12_1_z2815.sql.gz out.cdbpack` makes a pack from the full dump of

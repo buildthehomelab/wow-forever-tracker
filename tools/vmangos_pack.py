@@ -47,7 +47,8 @@ RENAME = {
     'creature_template': {'entry': 'Entry', 'name': 'Name', 'gossip_menu_id': 'GossipMenuId', 'trainer_id': 'TrainerTemplateId',
                           'loot_id': 'LootId', 'vendor_id': 'VendorTemplateId',
                           'holy_res': 'ResistanceHoly', 'fire_res': 'ResistanceFire', 'nature_res': 'ResistanceNature',
-                          'frost_res': 'ResistanceFrost', 'shadow_res': 'ResistanceShadow', 'arcane_res': 'ResistanceArcane'},
+                          'frost_res': 'ResistanceFrost', 'shadow_res': 'ResistanceShadow', 'arcane_res': 'ResistanceArcane',
+                          'mechanic_immune_mask': 'MechanicImmuneMask', 'school_immune_mask': 'SchoolImmuneMask'},
     'spell_template': {'effect1': 'Effect1', 'effect2': 'Effect2', 'effect3': 'Effect3',
                        'effectItemType1': 'EffectItemType1', 'effectItemType2': 'EffectItemType2', 'effectItemType3': 'EffectItemType3'},
     'creature': {'wander_distance': 'spawndist', 'movement_type': 'MovementType'},
@@ -183,7 +184,8 @@ def main(argv):
           f"{len(made['trainers'])} trainer lines, {len(made['quests'])} quests with a spell, {len(made['talk'])} conversation lines that cast a spell"
           f" ({made['talk_dropped']} left out: a condition not carried over), {len(made['never_spawned'])} creatures never spawned, "
           f"{len(made['event_only'])} spawned only for an event, {len(made['resistances'])} creatures resisting a school "
-          f"and {len(made['resists_nothing'])} resisting none ({made['version']})")
+          f"and {len(made['resists_nothing'])} resisting none, "
+          f"{len(made['immunities'])} immune to a mechanic or a school ({made['version']})")
 
 
 if __name__ == '__main__':
