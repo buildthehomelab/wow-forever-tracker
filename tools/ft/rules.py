@@ -650,6 +650,12 @@ def evaluate_all(content, ctx):
             return True, L('A SmartAI reacts to being hit by it (smart_scripts).', 'Un SmartAI réagit quand il est touché par ce sort (smart_scripts).')
         if spell_id in ctx.get('reviewed_dummies', {}):
             return True, ctx['reviewed_dummies'][spell_id]
+        overridden = (entity or {}).get('facts', {}).get('overridden_by') if entity is not None else None
+        if overridden:
+            pairs = ', '.join(f'{source} casts {spell}' for source, spell in sorted(overridden)[:3])
+            pairs_fr = ', '.join(f'{source} lance {spell}' for source, spell in sorted(overridden)[:3])
+            return True, L(f'A placeholder an override aura replaces on the action bar ({pairs} in its place): its own effect is never cast.',
+                           f'Un sort de remplacement qu’une aura de substitution remplace dans la barre d’action ({pairs_fr} à sa place) : son propre effet n’est jamais lancé.')
         works = dummy_aura_works(spell_id, entity) if entity is not None else None
         if works:
             return True, works

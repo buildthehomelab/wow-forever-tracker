@@ -280,6 +280,13 @@ def official(folder, read=None):
                             'teach': sorted(teaches.get(spell_id, ())) if category in ('class', 'profession', 'rune') else [],
                             'facts': {'name': name, 'rank': text.get('NameSubtext', ''), 'desc': text.get('Description', ''),
                                       'aura': text.get('AuraDescription', ''), 'effects': effect_facts, 'level': level.get('BaseLevel', 0)}}
+    # A spell an override aura (332 OVERRIDE_ACTIONBAR_SPELLS, 333 its triggered form) names in its misc value is a
+    # placeholder: while the aura is on, casting it casts the aura's amount instead (Unit::GetCastSpellInfo), so its own
+    # dummy never needs code (Metamorphosis 403789 puts Demon Charge 412788 in the place of 412783)
+    for source, rows in effects.items():
+        for e in rows:
+            if e['Effect'] == 6 and e['EffectAura'] in (332, 333) and int(e.get('EffectMiscValue1') or 0) in spells:
+                spells[int(e['EffectMiscValue1'])]['facts'].setdefault('overridden_by', []).append([source, int(e['EffectBasePoints'])])
     out['spell'] = spells
 
     # ---- quests (ids only in the client; names come from the server or Wowhead)

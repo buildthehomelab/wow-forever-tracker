@@ -60,6 +60,15 @@ class ScriptCheck(unittest.TestCase):
         self.assertEqual(result[0], 'ok')
         self.assertEqual(next(c for c in result[2] if c['code'] == 'script')['detail'], reason)
 
+    def test_an_override_placeholder_is_handled(self):
+        # Metamorphosis : Demon Charge 412783: Metamorphosis 403789's aura 332 casts Demon Charge 412788 in its place
+        placeholder = {'spell': {9452: {'sub': 'talent', 'facts': {'effects': [(0, 3, 0, 100, 0)], 'overridden_by': [[403789, 412788]]}}}}
+        result = evaluate(placeholder, world(core_spells=core(), client_procs=set()))[('spell', 9452)]
+        self.assertEqual(result[0], 'ok')
+        self.assertIn('403789 casts 412788', next(c for c in result[2] if c['code'] == 'script')['detail']['en'])
+        # the same dummy with no override aura naming it still needs code
+        self.assertEqual(failed(evaluate(spell([(0, 3, 0, 100, 0)]), world(core_spells=core(), client_procs=set()))[('spell', 9452)]), ['script'])
+
     def test_a_dummy_aura_conditions_read_is_handled(self):
         # Argent Dawn Commission 17670: the Scourgestones' loot conditions ask for its aura
         ctx = world(core_spells=core(), client_procs=set(), aura_conditions={9452: 170})
