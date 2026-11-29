@@ -840,6 +840,39 @@ function wowhead_pages_fish_tables(): array
     return $out;
 }
 
+/** The instance zones of Forever's own dungeons, whose zone page the crawl reads for its Objects tab: no Classic world
+ *  holds those maps, so the page is the only list of the chests and objects each one has (Wowhead keeps no pins inside
+ *  instances, docs/WOWHEAD-PAGES.md). A dungeon is a new one (ft_entities type 'dungeon', is_new, kind 1); its zone is
+ *  the instance's top area in Icy Veins' zone records (that map, no parent area). */
+function wowhead_pages_dungeon_zones(): array
+{
+    if (!table_exists('ft_entities') || !table_exists('ft_source_answers')) return [];
+    $maps = [];
+    foreach (rows("SELECT id, data FROM ft_entities WHERE type = 'dungeon' AND is_new = 1 AND internal = 0") as $r) $maps[] = ['id' => (int)$r['id'], 'data' => (string)($r['data'] ?? '')];
+    $zones = [];
+    foreach (rows("SELECT id, data FROM ft_source_answers WHERE source = 'icyveins' AND kind = 'zone'") as $r) $zones[] = ['id' => (int)$r['id'], 'data' => (string)$r['data']];
+    return wowhead_pages_dungeon_zones_of($maps, $zones);
+}
+
+/** wowhead_pages_dungeon_zones on given rows: dungeons [{id: map, data: ft_entities json}], zones [{id, data: Icy Veins
+ *  zone record json}]. */
+function wowhead_pages_dungeon_zones_of(array $dungeons, array $zones): array
+{
+    $maps = [];
+    foreach ($dungeons as $d) {
+        $data = json_decode((string)($d['data'] ?? ''), true);
+        if ((int)($data['kind'] ?? 0) === 1) $maps[(int)$d['id']] = true;
+    }
+    $out = [];
+    foreach ($zones as $z) {
+        $entity = json_decode((string)($z['data'] ?? ''), true)['entity'] ?? null;
+        if (!is_array($entity) || !empty($entity['parent_area_id'])) continue;   // a sub-area
+        if (isset($maps[(int)($entity['map_id'] ?? -1)]) && (int)$z['id'] > 0) $out[(int)$z['id']] = true;
+    }
+    ksort($out);
+    return array_keys($out);
+}
+
 /** The zones whose page the crawl reads for their fishing: the realm's zones with no fishing table (ft_entities, the
  *  analysis' zones), and the zones the gap items' pages say they are fished in. */
 function wowhead_pages_fish_zones(array $items, array $gapItems): array
@@ -1296,7 +1329,8 @@ function wowhead_pages_queue(): array
     // zones whose fishing the realm lacks, or a gap item is fished in: their page, in the administrator's tier (few)
     $zoneHave = [];
     foreach (wowhead_pages_each('zone') as $page) if (!wowhead_stale((int)($page['fetched'] ?? 0), ($page['status'] ?? '') === 'missing', (int)$page['id'])) $zoneHave[(int)$page['id']] = true;
-    $zones = array_values(array_filter(wowhead_pages_fish_zones($pages['item'], $gaps['items']), fn($id) => !isset($zoneHave[$id])));
+    // ... and Forever's own dungeons: their page lists the objects (chests too) each one has
+    $zones = array_values(array_filter(array_merge(wowhead_pages_fish_zones($pages['item'], $gaps['items']), wowhead_pages_dungeon_zones()), fn($id) => !isset($zoneHave[$id])));
     if ($zones) $queue['wanted']['zone'] = array_values(array_unique(array_merge($queue['wanted']['zone'] ?? [], $zones)));
     // what the content still to come needs (data/gather.json, docs/GATHER.md): the open phase's in tier 'gap', a closed
     // phase's in tier 'later', earliest phase first; pages held and not due again are left out

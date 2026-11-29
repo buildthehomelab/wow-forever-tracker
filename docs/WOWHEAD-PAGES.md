@@ -59,6 +59,9 @@ later) that say where they are found, every one with a count has its map kept; t
 page holds a pin in an instance zone (Classic dungeons such as The Deadmines and Molten Core included). So dungeon
 spawns cannot be checked against Wowhead pins, and the crawl has nothing more to keep for them. Should Wowhead add
 them later, they would come in the same `g_mapperData` and be kept as they are.
+What a dungeon holds is still on its zone page: the crawl reads the zone page of each of Forever's own dungeons
+(`wowhead_pages_dungeon_zones`: a new dungeon's instance area, from Icy Veins' zone records), whose *Objects* tab
+lists its chests and other objects by id, so a dungeon that lacks one of them can be found.
 
 Even then, pins inside a dungeon would be percentages on one floor's map picture, not world positions:
 `tools/ft/geo.py` turns zone percentages into positions through the client's UiMapAssignment rows, and Forever 1.60
