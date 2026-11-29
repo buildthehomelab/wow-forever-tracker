@@ -96,6 +96,16 @@ class Merge(unittest.TestCase):
         self.assertEqual(kept['rows'], [{'id': 264081, 'tier': 2}, {'id': 264011}])
         self.assertEqual(wp.stats(self.cache), ['forever-guide: professions/craftsmans-writs-overview-recipes-rewards (2 items)'])
 
+    def test_a_guide_index_keeps_the_guides_it_names(self):
+        index = {'kind': 'guides', 'query': 'dungeons', 'fetched': 100, 'v': 7, 'status': 'ok',
+                 'guides': ['a-guide', 'a-guide', '../x', 5, 'b/c'], 'full': {'text': 'words'}}
+        saved = self.saved('a.jsonl', [index, dict(index, guides='text'), dict(index, query='../x')])
+        self.assertEqual(wp.merge([saved], self.cache), {'new': 1, 'newer': 0, 'older': 0, 'not_a_page': 2})
+        self.assertEqual(os.listdir(self.cache), ['forever-guides.jsonl'])
+        kept = wp.load('forever-guides', self.cache)['dungeons']
+        self.assertEqual(kept, {'kind': 'guides', 'query': 'dungeons', 'fetched': 100, 'v': 7, 'status': 'ok', 'guides': ['a-guide', 'b/c']})
+        self.assertEqual(wp.stats(self.cache), ['forever-guides: dungeons (2 guides)'])
+
     def test_stats(self):
         wp.merge([self.saved('a.jsonl', [page('item', 1, tabs={'sold-by': {'rows': [{'id': 2}]}, 'dropped-by': {'rows': []}}), page('item', 2, status='missing')])], self.cache)
         self.assertEqual(wp.stats(self.cache), ['item: 1 pages, 1 Wowhead does not have, newest 1970-01-01', '    sold-by                          1 pages'])

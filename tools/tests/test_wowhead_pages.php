@@ -361,6 +361,12 @@ check($all === ['npc' => [247195, 247198, 247206]], 'ids added once, bad ones dr
 check(wowhead_wanted_set('npc', [1], true, $wf) === ['npc' => [1]], 'replace keeps only the new list');
 $thrown = false; try { wowhead_wanted_set('spell', [1], false, $wf); } catch (InvalidArgumentException $e) { $thrown = true; }
 check($thrown, 'an unknown kind is refused');
+// a guide is asked for by its path, also given as its address; the ids asked for stay as they were
+$all = wowhead_wanted_set('guide', ['https://www.wowhead.com/forever/guide/dungeons/foo-bar?x=1', '/forever/guide/hall-of-thanes-dungeon-overview-location-rewards', 'baz', '../etc', 7], false, $wf);
+check($all === ['npc' => [1], 'guide' => ['dungeons/foo-bar', 'hall-of-thanes-dungeon-overview-location-rewards', 'baz']] && wowhead_wanted($wf) === ['npc' => [1]]
+    && wowhead_wanted_guides($wf) === ['dungeons/foo-bar', 'hall-of-thanes-dungeon-overview-location-rewards', 'baz'], 'guides asked for by path: ' . json_encode($all));
+check(wowhead_wanted_set('npc', [2], false, $wf)['guide'] === ['dungeons/foo-bar', 'hall-of-thanes-dungeon-overview-location-rewards', 'baz'], 'asking for an npc keeps the guides');
+check(wowhead_wanted_set('guide', ['baz'], true, $wf)['guide'] === ['baz'], 'replace keeps only the new guides');
 @unlink($wf);
 $clean = wowhead_pages_clean(['kind' => 'npc', 'id' => 247195, 'fetched' => 1795000000, 'v' => 2, 'status' => 'ok', 'quick' => [], 'tabs' => [], 'model' => [140708, 'x', 0, 5435]]);
 check(($clean['model'] ?? null) === [140708, 5435], 'a model list keeps its positive numbers: ' . json_encode($clean['model'] ?? null));
@@ -401,6 +407,31 @@ $wd = sys_get_temp_dir() . '/ft-writ-' . getmypid();
 wowhead_pages_append([$guideLine], $wd);
 check(array_keys(wowhead_pages('forever-guide', [$wd])) === [WOWHEAD_WRIT_GUIDE], 'a pushed guide is read back by its path');
 @unlink("$wd/forever-guide.jsonl"); @rmdir($wd);
+
+// ---- Wowhead's guides: the dungeon index, Forever's own dungeons' guides first, what the index names after
+$gnow = 1800000000;
+$fresh = fn(string $q, int $v = WOWHEAD_GUIDE_TEXT_V, string $status = 'ok') => ['kind' => 'guide', 'query' => $q, 'fetched' => $gnow - 3600, 'v' => $v, 'status' => $status];
+$gIndex = ['dungeons' => ['kind' => 'guides', 'query' => 'dungeons', 'fetched' => $gnow - 3600, 'v' => 7, 'status' => 'ok', 'guides' => ['a-guide', 'b-guide', 'c-guide', 'held-guide']]];
+$gq = wowhead_pages_guide_queue([], [], [], $gnow);
+check($gq === ['indexes' => ['wanted' => ['dungeons']], 'guides' => ['wanted' => WOWHEAD_DUNGEON_GUIDES]], 'nothing held: the index and the six dungeon guides, first: ' . json_encode($gq));
+check(count(WOWHEAD_DUNGEON_GUIDES) === 6 && in_array('the-drowned-city-dungeon-overview-location-rewards', WOWHEAD_DUNGEON_GUIDES, true), 'the six guides no tactics pass read');
+$gq = wowhead_pages_guide_queue($gIndex, ['held-guide' => $fresh('held-guide'), 'b-guide' => $fresh('b-guide', 2), 'one' => $fresh('one')], ['one', 'c-guide'], $gnow, ['dungeons'], ['first']);
+check($gq === ['indexes' => [], 'guides' => ['wanted' => ['first', 'c-guide'], 'later' => ['a-guide', 'b-guide']]],
+    'an index held lately is not read again; a guide held with its text is not; one held without it (before v7) is; asked-for ones first: ' . json_encode($gq));
+$old = $gIndex; $old['dungeons']['fetched'] = $gnow - 400 * 86400;
+check(wowhead_pages_guide_queue($old, [], [], $gnow, ['dungeons'], [])['indexes'] === ['wanted' => ['dungeons']], 'an index read long ago is read again');
+check(wowhead_pages_guide_queue([], ['gone' => $fresh('gone', 7, 'missing')], ['gone'], $gnow, [], [])['guides'] === [], 'a guide Wowhead does not have, lately: not asked again');
+$jsGuides = wowhead_pages_crawler(['item' => [], 'guides' => $gq]);
+check(str_contains($jsGuides, 'await WHC.prioritize(["guide:first","guide:c-guide"], "wanted", {"again":86400,"minV":7});')
+    && str_contains($jsGuides, 'await WHC.prioritize(["guide:a-guide","guide:b-guide"], "later", {"again":86400,"minV":7});') && str_contains($jsGuides, ', 4 guide pages'),
+    'the crawler reads the guides asked for first, the others the index named later');
+$jsIndex = wowhead_pages_crawler(['item' => [], 'guides' => wowhead_pages_guide_queue([], [], [], $gnow)]);
+check(str_contains($jsIndex, '"guides:dungeons","guide:the-drowned-city-dungeon-overview-location-rewards"'), 'the index goes first, with the six dungeon guides');
+$indexLine = ['kind' => 'guides', 'query' => 'dungeons', 'fetched' => 1000, 'v' => 7, 'status' => 'ok', 'guides' => ['a-guide', 'a-guide', '../x', 5, 'b/c'], 'full' => ['text' => 'words']];
+check(wowhead_pages_clean($indexLine) === ['kind' => 'guides', 'query' => 'dungeons', 'fetched' => 1000, 'v' => 7, 'status' => 'ok', 'guides' => ['a-guide', 'b/c']]
+    && wowhead_pages_shelf($indexLine) === 'forever-guides' && wowhead_pages_entity($indexLine) === 'dungeons', 'a guide index is kept on its own shelf, the paths it names only');
+$fullGuide = ['kind' => 'guide', 'query' => 'a-guide', 'fetched' => 1000, 'v' => 7, 'status' => 'ok', 'rows' => [], 'full' => ['text' => 'Kill the adds first.']];
+check(!str_contains(json_encode(wowhead_pages_clean($fullGuide)), 'adds'), 'a guide\'s words never reach the cache');
 
 // ---- the crawl queue's small copy of a shelf (wowhead_pages_brief): what has_source and the fishing zones read, nothing else
 $bd = ft_test_dir();

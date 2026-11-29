@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The crawl reads Wowhead's dungeon guides, words and all.** A guide page (`/forever/guide/<path>`) now keeps its
+  text, its address and the guides it links to in `full` (record version 7), so its row of the answers table
+  (`kind = 'guide'`, `ref` its path) holds what Wowhead's editors wrote of a dungeon: how it is reached, its bosses and
+  what they do. The guide index `/forever/guides/dungeons` (key `guides:dungeons`, shelf `forever-guides`) is read too,
+  and every guide it links to is queued after it. The six Forever dungeon guides no tactics pass had read come first;
+  any other guide is asked for with `{"action": "wowhead_wanted", "kind": "guide", "ids": ["<path>"]}`. The cache
+  files still keep numbers and paths only. See docs/WOWHEAD-PAGES.md.
+
 - **The crawl reads Forever's own dungeons' zone pages.** No Classic world holds Blackmaw Hold, Alcaz Prison,
   Krol'dok Stronghold and the other Forever-only dungeons, and Wowhead keeps no pins inside instances, so the tracker had
   no list of the chests and objects they should have. Each new dungeon's instance zone page (its top area in Icy Veins'

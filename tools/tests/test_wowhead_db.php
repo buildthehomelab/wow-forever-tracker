@@ -40,6 +40,16 @@ $list = ['kind' => 'list', 'query' => 'npcs?filter=1:2', 'fetched' => 50, 'statu
 [$listRow] = wowhead_db_page_rows([$list]);
 check($listRow['kind'] === 'list' && $listRow['ref'] === 'npcs?filter=1:2' && $listRow['id'] === null && $listRow['branch'] === 'classic', 'a list page: its query is the ref');
 check(wowhead_db_page_rows([['kind' => 'npc', 'id' => 3, 'status' => 'blocked', 'fetched' => 5], 'nonsense']) === [], 'what is no page is left out');
+// a guide (crawler v7): its path is the ref, its text and address the whole page; the guide index likewise
+$guidePath = 'the-drowned-city-dungeon-overview-location-rewards';
+[$guideRow] = wowhead_db_page_rows([['kind' => 'guide', 'query' => $guidePath, 'fetched' => 70, 'v' => 7, 'status' => 'ok', 'rows' => [['id' => 264500]],
+    'full' => ['url' => "https://www.wowhead.com/forever/guide/$guidePath", 'name' => 'The Drowned City', 'text' => "## Bosses\nKill the adds first."]]]);
+check($guideRow['kind'] === 'guide' && $guideRow['ref'] === $guidePath && $guideRow['id'] === null && $guideRow['name'] === 'The Drowned City' && $guideRow['version'] === '7'
+    && str_contains($guideRow['whole'], 'Kill the adds first.') && str_contains($guideRow['whole'], "/forever/guide/$guidePath")
+    && !str_contains($guideRow['data'], 'Kill'), 'a guide: its path the ref, its words and address in whole, never in data: ' . $guideRow['whole']);
+[$indexRow] = wowhead_db_page_rows([['kind' => 'guides', 'query' => 'dungeons', 'fetched' => 70, 'v' => 7, 'status' => 'ok', 'guides' => [$guidePath, 'x/../y'], 'full' => ['url' => 'https://www.wowhead.com/forever/guides/dungeons']]]);
+check($indexRow['kind'] === 'guides' && $indexRow['ref'] === 'dungeons' && json_decode($indexRow['data'], true)['guides'] === [$guidePath], 'a guide index: the guides it names, no path that is none');
+check(wowhead_db_shelf_kind('forever-guides') === ['forever', 'guides'] && wowhead_db_shelf_kind('forever-guide') === ['forever', 'guide'], 'the guide shelves');
 check(wowhead_db_shelf_kind('item') === ['forever', 'item'] && wowhead_db_shelf_kind('classic-npc') === ['classic', 'npc'] && wowhead_db_shelf_kind('forever-list') === ['forever', 'list']
     && wowhead_db_shelf_kind('whc-batch') === [null, null], 'the shelves and what they hold');
 check(source_answers_hash(['b' => 1, 'a' => [2, ['d' => 1, 'c' => 2]]]) === source_answers_hash(['a' => [2, ['c' => 2, 'd' => 1]], 'b' => 1]), 'the hash does not depend on key order');

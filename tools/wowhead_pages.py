@@ -41,14 +41,14 @@ def shelf_of(record):
     """Where a crawler record is kept: 'item' (Forever's item pages, as before there were branches), 'classic-npc',
     'forever-list'."""
     branch = record.get('branch') or 'forever'
-    if record['kind'] in ('list', 'guide'):
+    if record['kind'] in ('list', 'guide', 'guides'):
         return f'{branch}-{record["kind"]}'
     return record['kind'] if branch == 'forever' else f'{branch}-{record["kind"]}'
 
 
 def entity(record):
     """What a record is one of on its shelf: a page's id, a list's query."""
-    return record['query'] if record.get('kind') in ('list', 'guide') else record.get('id')
+    return record['query'] if record.get('kind') in ('list', 'guide', 'guides') else record.get('id')
 
 
 def numbers_only(value):
@@ -71,6 +71,8 @@ def clean(record):
         return clean_list(record)
     if record.get('kind') == 'guide':
         return clean_guide(record)
+    if record.get('kind') == 'guides':
+        return clean_guide_index(record)
     if record.get('kind') not in KINDS:
         return None
     entity, fetched = record.get('id'), record.get('fetched')
@@ -133,6 +135,23 @@ def clean_guide(record):
     if not isinstance(record.get('rows'), list):
         return None
     out['rows'] = [row for row in record['rows'] if isinstance(row, dict) and isinstance(row.get('id'), int) and row['id'] > 0 and numbers_only(row)]
+    return out
+
+
+def clean_guide_index(record):
+    """A guide index (/forever/guides/dungeons) as the cache keeps it: its path and the paths of the guides it links to
+    (addresses, not words; its text goes to the answers table only)."""
+    query, fetched = record.get('query'), record.get('fetched')
+    if not isinstance(query, str) or not GUIDE.fullmatch(query) or not isinstance(fetched, int) or fetched <= 0:
+        return None
+    out = {'kind': 'guides', 'query': query, 'fetched': fetched, 'v': int(record.get('v') or 0), 'status': record['status']}
+    if record.get('branch', 'forever') != 'forever':
+        out['branch'] = record['branch']
+    if record['status'] == 'missing':
+        return out
+    if not isinstance(record.get('guides'), list):
+        return None
+    out['guides'] = list(dict.fromkeys(g for g in record['guides'] if isinstance(g, str) and GUIDE.fullmatch(g)))
     return out
 
 
@@ -269,6 +288,9 @@ def stats(folder=CACHE):
     for kind in shelves(folder):
         pages = load(kind, folder)
         if not pages:
+            continue
+        if kind.endswith('-guides'):
+            lines.append(f'{kind}: ' + ', '.join(f"{q} ({len(p.get('guides') or [])} guides)" for q, p in sorted(pages.items())))
             continue
         if kind.endswith('-guide'):
             lines.append(f'{kind}: ' + ', '.join(f"{q} ({len(p.get('rows') or [])} items)" for q, p in sorted(pages.items())))

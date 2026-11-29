@@ -49,7 +49,7 @@ function wowhead_db_tooltip_row(string $kind, int $id, array $data, ?string $bra
 function wowhead_db_page_row(array $clean, ?array $whole = null, ?callable $names = null): ?array
 {
     $branch = (string)($clean['branch'] ?? 'forever');
-    $list = in_array($clean['kind'] ?? '', ['list', 'guide'], true);
+    $list = in_array($clean['kind'] ?? '', ['list', 'guide', 'guides'], true);
     $ref = wowhead_pages_entity($clean);
     if ($ref === null) return null;
     // the shelf says what a page is (the cache's records of 'item' pages carry no kind of their own)
@@ -149,14 +149,14 @@ function wowhead_db_shelf_kind(string $shelf): array
 {
     if (!preg_match('/^(?:(' . implode('|', WOWHEAD_PAGES_BRANCHES) . ')-)?([a-z]+)$/', $shelf, $m)) return [null, null];
     $kind = $m[2];
-    if (!in_array($kind, [...WOWHEAD_PAGES_KINDS, 'list', 'guide'], true)) return [null, null];
+    if (!in_array($kind, [...WOWHEAD_PAGES_KINDS, 'list', 'guide', 'guides'], true)) return [null, null];
     return [$m[1] !== '' ? $m[1] : 'forever', $kind];
 }
 
 /** The newest record of each page of a shelf, as the cache keeps them; a list's or guide's shelf by its query. */
 function wowhead_db_shelf_records(string $shelf, array $dirs, string $kind): iterable
 {
-    return in_array($kind, ['list', 'guide'], true) ? wowhead_pages($shelf, $dirs) : wowhead_pages_each($shelf, $dirs);
+    return in_array($kind, ['list', 'guide', 'guides'], true) ? wowhead_pages($shelf, $dirs) : wowhead_pages_each($shelf, $dirs);
 }
 
 // ------------------------------------------------------------------ what is due again

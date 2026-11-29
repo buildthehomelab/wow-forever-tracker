@@ -59,7 +59,7 @@ test('the whole page: names, text, Quick Facts with their links, every tab row w
   assert.equal(full.tabs['contained-in-object'].rows[0].name, 'Shared Row');
   assert.deepEqual(full.links, { 1: { 939: { name_enus: 'Kurzen Elite' } }, 3: { 216616: { name_enus: 'Fixture Item', quality: 3 }, 20558: { name_enus: 'Warsong Mark', quality: 1 } } });
   assert.deepEqual(full.map, { 33: [{ count: 2, coords: [[41.2, 9.4], [42, 10]] }] });
-  assert.equal(page.v, 6);
+  assert.equal(page.v, crawler.VERSION);
 });
 
 test('the comment listview is no tab of the whole page', () => {
@@ -363,18 +363,70 @@ const guideMarkup = pad + `<script>WH.markup.printHtml("[h3 toc=\\"Alchemy\\"]Al
 const guideHtml = pad + '<div class="guide"><table><tr><td><a href="https://www.wowhead.com/forever/item=264020/x">A writ</a></td><td>Kixxle</td><td>Expert</td></tr>'
   + '<tr><td><a href="/forever/item=5">No tier</a></td><td>Someone</td></tr></table></div>';
 
-test('a guide: the items its tables link to, each with the tier its row names, and no text', () => {
+test('a guide: the items its tables link to, each with the tier its row names; its text in full only', () => {
   const query = 'professions/craftsmans-writs-overview-recipes-rewards';
-  assert.deepEqual(crawler.extractGuide(query, guideMarkup, 200, ''), { kind: 'guide', query, v: crawler.VERSION, status: 'ok',
+  const { full, ...record } = crawler.extractGuide(query, guideMarkup, 200, '');
+  assert.deepEqual(record, { kind: 'guide', query, v: crawler.VERSION, status: 'ok',
     rows: [{ id: 264019, tier: 1 }, { id: 264081, tier: 2 }, { id: 264160, tier: 3 }] });
   assert.deepEqual(crawler.extractGuide(query, guideHtml, 200, '').rows, [{ id: 5 }, { id: 264020, tier: 2 }]);
-  assert.ok(!JSON.stringify(crawler.extractGuide(query, guideMarkup, 200, '')).match(/Wetlands|Alchemy|Journeyman/));
+  assert.ok(!JSON.stringify(record).match(/Wetlands|Alchemy|Journeyman/));
+  assert.equal(full.url, 'https://www.wowhead.com/forever/guide/' + query);
+  assert.ok(full.text.startsWith('### Alchemy\n') && full.text.includes('| item 264019 | Wetlands | Journeyman'), full.text);
+  assert.ok(full.markup.startsWith('[h3 toc="Alchemy"]Alchemy[/h3]'));
   assert.equal(crawler.extractGuide(query, 'short', 405, '').status, 'blocked');
   assert.equal(crawler.extractGuide(query, guideHtml, 404, '').status, 'missing');
   assert.equal(crawler.extractGuide(query, pad.replace('wowhead', 'wowhead page'), 200, '').status, 'odd');
   assert.deepEqual(crawler.parseKey('guide:' + query), { branch: 'forever', kind: 'guide', query, path: '/forever/guide/' + query });
   assert.equal(crawler.parseKey('guide:../admin'), null);
   assert.equal(crawler.parseKey('guide:a//b'), null);
+});
+
+// a made-up dungeon guide as Wowhead writes one: its title, the body as markup in printHtml(..., "guide-body"), the
+// names its links show (WH.Gatherer.addData), and links to other guides
+const dungeonGuide = pad + '<head><meta property="og:title" content="The Drowned City Dungeon Overview - WoW Forever">'
+  + '<meta name="description" content="How to reach The Drowned City."></head><h1 class="heading-size-1">The Drowned City &amp; Its Bosses</h1>'
+  + '<script>WH.Gatherer.addData(1, 12, {"247195":{"name_enus":"Tidelord Vashj"}}); WH.Gatherer.addData(3, 12, {"264500":{"name_enus":"Kelp Band","quality":3}});</script>'
+  + `<script>WH.markup.printHtml("[h2 toc=\\"Bosses\\"]Bosses[\\/h2]\\r\\n[npc=247195] summons [b]adds[\\/b] at 50%.[ul][li]Kill the [npc=247196] first.[\\/li][li]Interrupt [spell=12345].[\\/li][\\/ul]`
+  + `\\r\\n[table][tr][td][item=264500][\\/td][td]Ring[\\/td][\\/tr][\\/table] See [url=\\/forever\\/guide\\/kroldok-stronghold-dungeon-overview-location-rewards]the next one[\\/url].", "guide-body", {allow: 30});</script>`
+  + '<a href="/forever/guide/dungeons/overview">all dungeons</a> <a href="https://www.wowhead.com/forever/guide/kroldok-stronghold-dungeon-overview-location-rewards?x=1">again</a>';
+
+test('a dungeon guide: its words, names and address in full, its items in the record', () => {
+  const query = 'the-drowned-city-dungeon-overview-location-rewards';
+  const record = crawler.extractGuide(query, dungeonGuide, 200, '');
+  assert.equal(record.status, 'ok');
+  assert.deepEqual(record.rows, [{ id: 264500 }]);
+  assert.equal(record.full.url, 'https://www.wowhead.com/forever/guide/' + query);
+  assert.equal(record.full.name, 'The Drowned City & Its Bosses');
+  assert.equal(record.full.title, 'The Drowned City Dungeon Overview - WoW Forever');
+  assert.equal(record.full.description, 'How to reach The Drowned City.');
+  assert.equal(record.full.text, '## Bosses\n\nTidelord Vashj (npc 247195) summons adds at 50%.\n- Kill the npc 247196 first.\n- Interrupt spell 12345.\n\n| Kelp Band (item 264500) | Ring\nSee the next one.');
+  assert.deepEqual(record.full.links[1], { 247195: { name_enus: 'Tidelord Vashj' } });
+  assert.deepEqual(record.full.guides, ['kroldok-stronghold-dungeon-overview-location-rewards', 'dungeons/overview']);
+  // a page without a guide body still has its address and title
+  const bare = crawler.extractGuide(query, pad + '<meta property="og:title" content="A guide">', 200, '');
+  assert.deepEqual(bare.full, { url: 'https://www.wowhead.com/forever/guide/' + query, name: 'A guide', title: 'A guide' });
+  // a body already written out as HTML
+  const written = crawler.extractGuide(query, pad + '<div id="guide-body" class="x"><h2>Bosses</h2><div>Kill <b>the adds</b> first.</div></div><div>after</div>', 200, '');
+  assert.equal(written.full.text, 'Bosses\nKill the adds first.');
+  assert.equal(written.full.markup, undefined);
+});
+
+test('a guide index: every guide it links to, once, and its key', () => {
+  const index = pad + '<h1>Dungeon Guides</h1><a href="/forever/guide/the-drowned-city-dungeon-overview-location-rewards">A</a>'
+    + '<a href="https://www.wowhead.com/forever/guide/hall-of-thanes-dungeon-overview-location-rewards">B</a>'
+    + '<script>var x = "\\/forever\\/guide\\/ruins-of-lordaeron-dungeon-overview-location-rewards";</script>'
+    + '<a href="/forever/guide/the-drowned-city-dungeon-overview-location-rewards#bosses">A again</a><a href="/classic/guide/not-forever">C</a>';
+  const record = crawler.extractGuideIndex('dungeons', index, 200, '');
+  assert.equal(record.kind, 'guides');
+  assert.equal(record.status, 'ok');
+  assert.deepEqual(record.guides, ['the-drowned-city-dungeon-overview-location-rewards', 'hall-of-thanes-dungeon-overview-location-rewards', 'ruins-of-lordaeron-dungeon-overview-location-rewards']);
+  assert.equal(record.full.url, 'https://www.wowhead.com/forever/guides/dungeons');
+  assert.equal(record.full.name, 'Dungeon Guides');
+  assert.equal(crawler.extractGuideIndex('dungeons', pad, 200, '').status, 'odd');
+  assert.equal(crawler.extractGuideIndex('dungeons', 'short', 405, '').status, 'blocked');
+  assert.equal(crawler.extractGuideIndex('dungeons', index, 404, '').status, 'missing');
+  assert.deepEqual(crawler.parseKey('guides:dungeons'), { branch: 'forever', kind: 'guides', query: 'dungeons', path: '/forever/guides/dungeons' });
+  assert.equal(crawler.parseKey('guides:../x'), null);
 });
 
 // an npc page's Gains section as the tracker's answers table shows it in the page text (2026-11-28: Skeletal Terror,
