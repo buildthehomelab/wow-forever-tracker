@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The crawl reads Forever's own dungeons' zone pages.** No Classic world holds Blackmaw Hold, Alcaz Prison,
+  Krol'dok Stronghold and the other Forever-only dungeons, and Wowhead keeps no pins inside instances, so the tracker had
+  no list of the chests and objects they should have. Each new dungeon's instance zone page (its top area in Icy Veins'
+  zone records) is now queued with the fishing zones, in the administrator's tier; its *Objects* tab names what the
+  dungeon holds. See docs/WOWHEAD-PAGES.md.
+
 - **Wowhead npc pages keep what a kill gives.** The crawler (record version 6) reads a creature page's *Gains*
   section ("After killing this NPC you will gain: 5 reputation with Argent Dawn (stops at Friendly)") into
   `reputation: [{faction, value, until?, mode?, players?}]`, numbers only, with the names in `full.reputation`; until

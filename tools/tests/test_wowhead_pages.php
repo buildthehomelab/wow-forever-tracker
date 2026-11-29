@@ -467,4 +467,13 @@ $left = wowhead_pages_reputation_queue([1, 2, 3, 4, 5], [
 check($left === [1, 4, 5], 'the creatures read again for what a kill gives: before v6 or never read: ' . json_encode($left));
 check(wowhead_pages_reputation_queue([]) === [], 'none asked, none read');
 
+// ---- Forever's own dungeons: the zone page of each one's instance area is read (its Objects tab)
+$zone = fn(int $id, int $map, ?int $parent) => ['id' => $id, 'data' => json_encode(['entity' => ['id' => $id, 'map_id' => $map, 'parent_area_id' => $parent]])];
+$zones = wowhead_pages_dungeon_zones_of(
+    [['id' => 2974, 'data' => '{"kind": 1}'], ['id' => 3039, 'data' => '{"kind": 1}'], ['id' => 2997, 'data' => '{"kind": 3}']],
+    [$zone(16554, 2974, null), $zone(17309, 2974, 16554), $zone(1216, 1, 16), $zone(16842, 3039, null), $zone(17780, 0, 16591),
+     $zone(16999, 2997, null), ['id' => 5, 'data' => 'not json']]);
+check($zones === [16554, 16842], 'a new dungeon\'s top instance area, not its sub-areas, the outdoor area of the same name or a non-dungeon map: ' . json_encode($zones));
+check(wowhead_pages_dungeon_zones_of([], [$zone(16554, 2974, null)]) === [], 'no new dungeon, no zone');
+
 ft_test_done();
