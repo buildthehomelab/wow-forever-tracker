@@ -379,8 +379,12 @@ def assign(content, ctx, phases, facts):
     for go, _type, data in ctx.get('go_loot', []):
         if data:
             add(tables['gameobject'].get(data, ()), ('go', go))
+    # A vendor counts only where it stands (or in the phase that brings it): an unspawned one sells nothing, and it would
+    # release what a closed phase gives (the Truesilver Shafted Arrow 22235, which teaches Peddlefeet, comes in the Love
+    # is in the Air gift boxes; the Lovely Merchant 37674 and Kiera Torres 211812 list it but stand nowhere)
     for npc, item in ctx.get('vendors', ()):
-        add([item], ('npc', npc))
+        if npc in spawned_npc or npc in npc_phase:
+            add([item], ('npc', npc))
     for npc, item in ctx.get('quest_items_npc', ()):
         add([item], ('npc', npc))
     for go, item in ctx.get('quest_items_go', ()):

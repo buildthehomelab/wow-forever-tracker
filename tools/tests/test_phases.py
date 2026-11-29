@@ -85,6 +85,16 @@ class Assign(unittest.TestCase):
         self.assertNotIn(('recipe', 501), self.tagged)  # a trainer teaches it
         self.assertNotIn(('item', 8), self.tagged)
 
+    def test_unspawned_vendor_releases_nothing(self):
+        # item 2 drops from Geddon in Molten Core; a vendor that stands nowhere also lists it (the Truesilver Shafted Arrow
+        # 22235: the Love is in the Air boxes give it, the unspawned Lovely Merchant lists it): it still waits for Molten Core
+        x = ctx()
+        x['vendors'] = x['vendors'] + [(424242, 2)]
+        self.assertEqual(phases.assign(content(), x, PHASES, FACTS)[('item', 2)], 2)
+        # a vendor that stands in the world releases it
+        x['vendors'] = x['vendors'] + [(VENDOR, 2)]
+        self.assertNotIn(('item', 2), phases.assign(content(), x, PHASES, FACTS))
+
     def test_quests(self):
         self.assertEqual(self.tagged[('quest', 100)], 2)  # sorted under Molten Core, no giver on the server
         self.assertNotIn(('quest', 105), self.tagged)       # sorted there too, but given and handed in outside (an attunement)
