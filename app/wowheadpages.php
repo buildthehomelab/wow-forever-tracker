@@ -48,6 +48,19 @@ const WOWHEAD_GUIDE_QUERY = '#^[a-z0-9-]{1,80}(/[a-z0-9-]{1,80}){0,3}$#';
 const WOWHEAD_WRIT_GUIDE = 'professions/craftsmans-writs-overview-recipes-rewards';
 /** The tier names of the writ guide, by the number the crawler keeps. */
 const WOWHEAD_WRIT_TIERS = [1 => 'Journeyman', 2 => 'Expert', 3 => 'Artisan'];
+/** The crawler's record version that keeps a guide's text, its address and the guides it links to (full). */
+const WOWHEAD_GUIDE_TEXT_V = 7;
+/** Wowhead's guide indexes the crawl reads (/forever/guides/<query>): each guide they link to is read too. */
+const WOWHEAD_GUIDE_INDEXES = ['dungeons'];
+/** Forever's own dungeons' guides, read first: no tactics pass had them (2026-11-29). The index names the others. */
+const WOWHEAD_DUNGEON_GUIDES = [
+    'the-drowned-city-dungeon-overview-location-rewards',
+    'kroldok-stronghold-dungeon-overview-location-rewards',
+    'excavation-site-wetlands-dungeon-overview-location-rewards',
+    'city-of-dalaran-dungeon-overview-location-rewards',
+    'hall-of-thanes-dungeon-overview-location-rewards',
+    'ruins-of-lordaeron-dungeon-overview-location-rewards',
+];
 const WOWHEAD_PAGES_BRANCHES = ['forever', 'classic'];
 
 /** Where a crawler line is kept (tools/wowhead_pages.py shelf_of): 'item' for Forever's item pages, as before there
@@ -57,13 +70,14 @@ function wowhead_pages_shelf(array $raw): string
     $branch = (string)($raw['branch'] ?? 'forever');
     if (($raw['kind'] ?? '') === 'list') return "$branch-list";
     if (($raw['kind'] ?? '') === 'guide') return "$branch-guide";
+    if (($raw['kind'] ?? '') === 'guides') return "$branch-guides";
     return $branch === 'forever' ? (string)$raw['kind'] : $branch . '-' . $raw['kind'];
 }
 
 /** What a record is one of on its shelf: a page's id, a list's query. */
 function wowhead_pages_entity(array $record): int|string|null
 {
-    if (in_array($record['kind'] ?? '', ['list', 'guide'], true)) return is_string($record['query'] ?? null) ? $record['query'] : null;
+    if (in_array($record['kind'] ?? '', ['list', 'guide', 'guides'], true)) return is_string($record['query'] ?? null) ? $record['query'] : null;
     return is_int($record['id'] ?? null) && $record['id'] > 0 ? $record['id'] : null;
 }
 
@@ -973,6 +987,16 @@ function wowhead_pages_clean($record): ?array
         $out['rows'] = array_values(array_filter($record['rows'], fn($r) => is_array($r) && is_int($r['id'] ?? null) && $r['id'] > 0 && wowhead_pages_numbers_only($r)));
         return $out;
     }
+    if (($record['kind'] ?? null) === 'guides') {
+        // a guide index: its path, and the paths of the guides it links to (addresses, not words)
+        $query = $record['query'] ?? null;
+        if (!is_string($query) || !preg_match(WOWHEAD_GUIDE_QUERY, $query)) return null;
+        $out = ['kind' => 'guides', 'query' => $query, 'fetched' => $fetched, 'v' => (int)($record['v'] ?? 0), 'status' => $record['status']] + $branch;
+        if ($record['status'] === 'missing') return $out;
+        if (!is_array($record['guides'] ?? null)) return null;
+        $out['guides'] = array_values(array_unique(array_filter($record['guides'], fn($g) => is_string($g) && preg_match(WOWHEAD_GUIDE_QUERY, $g))));
+        return $out;
+    }
     if (!in_array($record['kind'] ?? null, WOWHEAD_PAGES_KINDS, true)) return null;
     $id = $record['id'] ?? null;
     if (!is_int($id) || $id <= 0 || $id > 2147483647) return null;
@@ -1344,7 +1368,11 @@ function wowhead_pages_queue(): array
     });
     // the Craftsman's Writs: their item pages and Wowhead's writ guide, read again every [wowhead] writ_days
     // the item pages loaded above: a second copy of every one of them does not fit in PHP's memory (3,764 pages, about 500 MB each)
-    [$queue['writ'], $queue['writGuide']] = wowhead_pages_writ_queue(wowhead_writ_items(), $pages['item'], wowhead_pages('forever-guide'));
+    $guides = wowhead_pages('forever-guide');
+    [$queue['writ'], $queue['writGuide']] = wowhead_pages_writ_queue(wowhead_writ_items(), $pages['item'], $guides);
+    // Wowhead's guides: the dungeon index, Forever's own dungeons' guides and those asked for by hand first, then every
+    // other guide the index links to
+    $queue['guides'] = wowhead_pages_guide_queue(wowhead_pages('forever-guides'), $guides, wowhead_wanted_guides());
     // pages whose row in the answers table is due to be read again ([wowhead] refresh_days, recheck_days; app/wowheaddb.php):
     // the crawl reads them again, so that the table learns what changed on Wowhead
     $queue['recheck'] = wowhead_db_due_pages();
@@ -1412,12 +1440,13 @@ function wowhead_pages_reputation_queue(array $ids, ?array $pages = null): array
 function wowhead_pages_crawler(array $queue, bool $full = false): string
 {
     $js = (string)file_get_contents(FT_ROOT . '/tools/wowhead-pages/crawler.js');
-    $counted = array_filter($queue, fn($v, $k) => is_array($v) && !in_array($k, ['wanted', 'writ', 'gather', 'recheck', 'comments'], true), ARRAY_FILTER_USE_BOTH) + array_map(fn($ids) => (array)$ids, array_combine(array_map(fn($k) => "wanted $k", array_keys($queue['wanted'] ?? [])), array_values($queue['wanted'] ?? [])));
+    $counted = array_filter($queue, fn($v, $k) => is_array($v) && !in_array($k, ['wanted', 'writ', 'gather', 'recheck', 'comments', 'guides'], true), ARRAY_FILTER_USE_BOTH) + array_map(fn($ids) => (array)$ids, array_combine(array_map(fn($k) => "wanted $k", array_keys($queue['wanted'] ?? [])), array_values($queue['wanted'] ?? [])));
     $lines = ["\n// ---- queued by the tracker on " . date('Y-m-d H:i') . ': ' . implode(', ', array_map(fn($k) => count($counted[$k]) . " $k pages", array_keys($counted)))
         . (empty($queue['writ']) ? '' : ', ' . count($queue['writ']) . ' writ pages')
         . implode('', array_map(fn($tier) => ', ' . array_sum(array_map('count', (array)($queue['gather'][$tier] ?? []))) . " $tier pages of the work list", array_keys(array_filter((array)($queue['gather'] ?? [])))))
         . (empty($queue['comments']) ? '' : ', ' . array_sum(array_map('count', (array)$queue['comments'])) . ' pages for their comments')
-        . (empty($queue['recheck']) ? '' : ', ' . array_sum(array_map('count', (array)$queue['recheck'])) . ' pages due again')];
+        . (empty($queue['recheck']) ? '' : ', ' . array_sum(array_map('count', (array)$queue['recheck'])) . ' pages due again')
+        . (($n = wowhead_pages_guide_count($queue['guides'] ?? [])) ? ", $n guide pages" : '')];
     $lines[] = '(async () => {';
     // $kind may carry a branch: 'classic/item'. Every page here is one the tracker does not hold, or holds and wants
     // again (due by [wowhead] refresh_days or recheck_days): a tab that read it longer ago than WOWHEAD_PAGES_AGAIN reads
@@ -1440,6 +1469,12 @@ function wowhead_pages_crawler(array $queue, bool $full = false): string
     $again = json_encode(['again' => wowhead_writ_seconds() - 6 * 3600]);
     if ($writs) $lines[] = '  await WHC.prioritize(' . json_encode(array_map(fn($id) => 'item:' . (int)$id, $writs)) . ", 'gap', $again);";
     if (!empty($queue['writGuide'])) $lines[] = '  await WHC.prioritize(' . json_encode(['guide:' . WOWHEAD_WRIT_GUIDE], JSON_UNESCAPED_SLASHES) . ", 'gap', $again);";
+    // Wowhead's guides (wowhead_pages_guide_queue): a copy the tab read before it kept a guide's text is read again
+    $guideOptions = json_encode(['again' => WOWHEAD_PAGES_AGAIN, 'minV' => WOWHEAD_GUIDE_TEXT_V]);
+    foreach (['wanted' => 'wanted', 'later' => 'later'] as $part => $tier) {
+        $keys = array_merge(array_map(fn($q) => "guides:$q", (array)($queue['guides']['indexes'][$part] ?? [])), array_map(fn($q) => "guide:$q", (array)($queue['guides']['guides'][$part] ?? [])));
+        if ($keys) $lines[] = '  await WHC.prioritize(' . json_encode($keys, JSON_UNESCAPED_SLASHES) . ', ' . json_encode($tier) . ", $guideOptions);";
+    }
     $put('quest', $queue['quest'] ?? [], 'gap', WOWHEAD_PAGES_COMMENTS_WHOLE_V);
     // creatures and objects whose comments may name a missing giver or ender: before the items, the quests they are for
     // being what the server misses most
@@ -1466,11 +1501,73 @@ function wowhead_pages_crawler(array $queue, bool $full = false): string
     return $js . implode("\n", $lines) . "\n";
 }
 
+// ---------------------------------------------------------------- Wowhead's guides
+//
+// A guide is what Wowhead's editors wrote of a dungeon (how it is reached, its bosses and what they do, its rewards).
+// The crawler keeps its text, address and the guides it links to in full since record v7: the answers table holds them
+// (kind 'guide', ref its path), for the bot-tactics work to read through The Forge › Query. A guide index
+// (/forever/guides/dungeons, shelf forever-guides) names the guides; the crawl reads each of them.
+
+/**
+ * The guide pages to read: ['indexes' => ['wanted' => [query...]], 'guides' => ['wanted' => [path...], 'later' => [...]]].
+ * An index or a guide is due when not held, held without its text (before record v7) or stale ([wowhead]
+ * refresh_days). In 'wanted': the indexes, Forever's own dungeons' guides and $asked (wowhead_wanted_guides); in
+ * 'later': every other guide an index held links to. $indexes, $guides: the shelves [query => record].
+ */
+function wowhead_pages_guide_queue(array $indexes, array $guides, array $asked = [], ?int $now = null, ?array $indexQueries = null, ?array $first = null): array
+{
+    $due = function (?array $page) use ($now): bool {
+        if ($page === null) return true;
+        $missing = ($page['status'] ?? '') === 'missing';
+        if (!$missing && (int)($page['v'] ?? 0) < WOWHEAD_GUIDE_TEXT_V) return true;
+        return wowhead_stale((int)($page['fetched'] ?? 0), $missing, (int)sprintf('%u', crc32((string)($page['query'] ?? ''))), $now);
+    };
+    $out = ['indexes' => [], 'guides' => []];
+    foreach ($indexQueries ?? WOWHEAD_GUIDE_INDEXES as $q) if ($due($indexes[$q] ?? null)) $out['indexes']['wanted'][] = $q;
+    $wanted = array_values(array_unique(array_merge($first ?? WOWHEAD_DUNGEON_GUIDES, $asked)));
+    $named = [];
+    foreach ($indexes as $index) foreach ((array)($index['guides'] ?? []) as $g) if (is_string($g)) $named[$g] = true;
+    foreach ($wanted as $g) if ($due($guides[$g] ?? null)) $out['guides']['wanted'][] = $g;
+    foreach (array_keys(array_diff_key($named, array_flip($wanted))) as $g) if ($due($guides[$g] ?? null)) $out['guides']['later'][] = (string)$g;
+    return $out;
+}
+
+/** How many guide pages (indexes too) a guide queue holds. */
+function wowhead_pages_guide_count(array $queue): int
+{
+    $n = 0;
+    foreach ($queue as $parts) foreach ((array)$parts as $list) $n += count((array)$list);
+    return $n;
+}
+
+/** The guides asked for by hand (data/wowhead-wanted.json "guide": [paths]), as wowhead_wanted_set keeps them. */
+function wowhead_wanted_guides(?string $file = null): array
+{
+    $raw = @json_decode((string)@file_get_contents($file ?? wowhead_wanted_file()), true);
+    return wowhead_guide_paths((array)($raw['guide'] ?? []));
+}
+
+/** Guide paths as Wowhead's addresses name them: 'the-drowned-city-dungeon-overview-location-rewards', also given as
+ *  '/forever/guide/<path>' or the whole address; anything else left out. */
+function wowhead_guide_paths(array $given): array
+{
+    $out = [];
+    foreach ($given as $g) {
+        if (!is_string($g)) continue;
+        $g = strtolower(trim($g));
+        $g = (string)preg_replace('#^(?:https?://(?:www\.)?wowhead\.com)?/?(?:forever/)?guide/#', '', $g);
+        $g = rtrim((string)preg_replace('/[?#].*$/', '', $g), '/');
+        if (preg_match(WOWHEAD_GUIDE_QUERY, $g)) $out[$g] = true;
+    }
+    return array_keys($out);
+}
+
 // ---------------------------------------------------------------- pages asked for by hand
 //
 // An administrator building content the gaps do not name (a new dungeon's creatures) asks for their pages first:
-// data/wowhead-wanted.json {kind: [ids]}, kinds npc, object, item, quest. The crawl reads them before anything else
-// (tier 'wanted'); a page read and not due again drops out of the queue by itself.
+// data/wowhead-wanted.json {kind: [ids]}, kinds npc, object, item, quest, and guide (paths, not ids: "guide":
+// ["the-drowned-city-dungeon-overview-location-rewards"]). The crawl reads them before anything else (tier 'wanted');
+// a page read and not due again drops out of the queue by itself.
 
 const WOWHEAD_WANTED_KINDS = ['npc', 'object', 'item', 'quest'];
 const WOWHEAD_PAGES_MODEL_V = 2;   // the crawler's record version that keeps a page's model
@@ -1493,10 +1590,15 @@ function wowhead_wanted(?string $file = null): array
 /** Adds ids of one kind to the pages asked for first (or replaces that kind's list). Returns the whole list. */
 function wowhead_wanted_set(string $kind, array $ids, bool $replace = false, ?string $file = null): array
 {
-    if (!in_array($kind, WOWHEAD_WANTED_KINDS, true)) throw new InvalidArgumentException('unknown kind');
+    if (!in_array($kind, WOWHEAD_WANTED_KINDS, true) && $kind !== 'guide') throw new InvalidArgumentException('unknown kind');
     $all = wowhead_wanted($file);
-    $ids = array_values(array_filter(array_map('intval', $ids), fn($id) => $id > 0 && $id <= 2147483647));
-    $list = array_values(array_unique(array_merge($replace ? [] : ($all[$kind] ?? []), $ids)));
+    if ($guides = wowhead_wanted_guides($file)) $all['guide'] = $guides;
+    if ($kind === 'guide') {
+        $list = array_values(array_unique(array_merge($replace ? [] : ($all['guide'] ?? []), wowhead_guide_paths($ids))));
+    } else {
+        $ids = array_values(array_filter(array_map('intval', $ids), fn($id) => $id > 0 && $id <= 2147483647));
+        $list = array_values(array_unique(array_merge($replace ? [] : ($all[$kind] ?? []), $ids)));
+    }
     $all[$kind] = array_slice($list, 0, WOWHEAD_WANTED_MAX);
     if (!$all[$kind]) unset($all[$kind]);
     $path = $file ?? wowhead_wanted_file();

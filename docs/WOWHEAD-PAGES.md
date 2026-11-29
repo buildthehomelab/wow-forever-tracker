@@ -303,9 +303,10 @@ recording holds one. So the tracker keeps looking:
 - **The queue**: each writ's item page, and the guide, in tier `gap`, read again every `[wowhead] writ_days` (3).
   A crawl never reads a page twice by itself; for these the crawler is told to read a page again when its own copy
   is older than that (`WHC.prioritize(keys, 'gap', {again: seconds})`).
-- **The guide**: of a guide page (`guide:<path>` in the queue, kept on the `forever-guide` shelf) only the items its
-  tables link to are kept, each with the tier word of its row as a number (Journeyman 1, Expert 2, Artisan 3). The
-  guide's zone list is where a writ is **handed in**, not where it drops, so it is not kept; its text never is.
+- **The guide**: of a guide page (`guide:<path>` in the queue, kept on the `forever-guide` shelf) the cache keeps only
+  the items its tables link to, each with the tier word of its row as a number (Journeyman 1, Expert 2, Artisan 3). The
+  guide's zone list is where a writ is **handed in**, not where it drops, so the import reads none of it; its text is in
+  the answers table only ([Wowhead's guides](#wowheads-guides)).
 - **The Forge › Writs** (`admin/writs`, linked from The Forge › Crawl) lists each writ with its tier, its quest and the sources its page names
   (creatures with their counts, chests, containers, vendors, the zones of its map pins). `?format=json` gives the same
   for a world-data file that turns real drops into `creature_loot_template` rows. A writ whose page names nothing has
@@ -313,6 +314,53 @@ recording holds one. So the tracker keeps looking:
 
 The import card leaves writs out like any item 15 or more creatures drop (a world drop); the Writs page is where such
 a list shows.
+
+## Wowhead's guides
+
+A guide is what Wowhead's editors wrote of a dungeon or a profession: how a dungeon is reached, its bosses and what
+they do, its rewards. No database page says that, and the bot tactics (who to kill first, what to crowd-control, where
+to pull back to) are made from it. Since record version 7 the crawler keeps a guide's words in `full`, so they reach the
+[answers table](#the-wowhead-rows), never the cache files:
+
+| Of a guide | Kept |
+|---|---|
+| `whole.url` | the guide's address, `https://www.wowhead.com/forever/guide/<path>` |
+| `whole.name`, `title`, `description` | its heading, the page title, the page's summary |
+| `whole.text` | the guide body as text: headings as `## `, list items as `- `, a table row a line with its cells between ` \| `, a database link as its name and what it is (`Tidelord Vashj (npc 247195)`; the id alone when the page names no name). 200,000 characters at most |
+| `whole.markup` | the body as Wowhead writes it (`[npc=247195]`, `[h2]`, ...), for what the text loses. 200,000 characters at most |
+| `whole.links` | the names of what its links show, as any page's |
+| `whole.guides` | the guides it links to, by path |
+| `whole_at`, `fetched_at` | when the crawl read it |
+| `data` (the cache record) | the items its tables link to, with a row's tier word as a number (the [writs](#craftsmans-writs)) |
+
+**The index.** `/forever/guides/dungeons` (key `guides:dungeons`, shelf `forever-guides`, `kind = 'guides'` in the
+table) names every dungeon guide. The crawl reads it in the administrator's tier, and once it is read the tab queues
+each guide it links to (tier `later`); the tracker queues the same guides on the next *Download the crawler*, those not
+held, held without their words (before v7), or due again (`[wowhead] refresh_days`).
+
+**First.** Six Forever dungeon guides no tactics pass had read go with the index, in the administrator's tier
+(`WOWHEAD_DUNGEON_GUIDES` in app/wowheadpages.php): The Drowned City, Krol'dok Stronghold, the Excavation Site
+(Wetlands), the City of Dalaran, the Hall of Thanes and the Ruins of Lordaeron.
+
+**Asking for a guide.** Any other guide is asked for like the pages of a dungeon being built, by its path (the part
+after `/forever/guide/`; the whole address is taken too):
+
+    POST api/imports {"action": "wowhead_wanted", "kind": "guide", "ids": ["the-drowned-city-dungeon-overview-location-rewards"]}
+
+It is kept in `data/wowhead-wanted.json` (`"guide": [paths]`), and the next crawler load (the extension's next page)
+reads it first. `"replace": true` replaces the list; a guide read and not due again leaves the queue by itself. In a
+crawl tab, `await WHC.prioritize(['guide:<path>'], 'wanted')` does the same for that tab only.
+
+**Reading them** (The Forge › Query, database *tracker*):
+
+    -- the dungeon guides held, with their address and when they were read
+    SELECT ref, name, JSON_UNQUOTE(JSON_EXTRACT(whole, '$.url')) AS url, whole_at FROM ft_source_answers
+     WHERE source = 'wowhead' AND feed = 'page' AND kind = 'guide' ORDER BY ref;
+    -- one guide's words
+    SELECT JSON_UNQUOTE(JSON_EXTRACT(whole, '$.text')) FROM ft_source_answers
+     WHERE source = 'wowhead' AND feed = 'page' AND kind = 'guide' AND ref = 'the-drowned-city-dungeon-overview-location-rewards';
+    -- the guides the index names
+    SELECT JSON_EXTRACT(data, '$.guides') FROM ft_source_answers WHERE source = 'wowhead' AND kind = 'guides' AND ref = 'dungeons';
 
 ## The pace
 
@@ -378,7 +426,7 @@ Wowhead is a question SQL answers. The files stay what the analysis and the impo
 | Column | Of a Wowhead answer |
 |---|---|
 | `feed` | `tooltip` (Wowhead's tooltip service, `data/wowhead/<kind>/<id>.json`) or `page` (the crawler) |
-| `branch`, `kind`, `ref`, `id` | `forever` or `classic`; `npc`, `object`, `item`, `quest`, `spell`, ... or `list` / `guide`; the id as text, or a list's or guide's query; the id as a number (NULL for a list or guide) |
+| `branch`, `kind`, `ref`, `id` | `forever` or `classic`; `npc`, `object`, `item`, `quest`, `spell`, ... or `list` / `guide` / `guides` (a guide index); the id as text, or a list's query or a guide's path; the id as a number (NULL for a list or guide) |
 | `name` | the page's or the tooltip's name; a page without one of its own takes its tooltip's |
 | `status` | `found`, or `missing` when Wowhead has no such page |
 | `data` | the answer as the files keep it: the whole tooltip answer; a page's facts (numbers only) |
@@ -410,7 +458,8 @@ tools/source-answers.php changed [date]` counts what changed since.
 
 ## Tests
 
-- `node tools/tests/test_wowhead_crawl.mjs`: what the crawler keeps of a page, on a made-up page.
+- `node tools/tests/test_wowhead_crawl.mjs`: what the crawler keeps of a page, on a made-up page; a made-up dungeon
+  guide (its text, names, address and the guides it links to) and guide index.
 - `node tools/tests/test_wowhead_crawl.mjs` also covers the pace (speeding up, blocks, the fading memory, network
   errors) and the whole database: the three ways a list page is written, the splitting of a cut list, the pages a list
   names, when a Classic page is read, the queue keys.
@@ -418,4 +467,4 @@ tools/source-answers.php changed [date]` counts what changed since.
 - `php tools/tests/test_wowhead_db.php`: Wowhead's rows of the answers table, hashes and due times; with
   `FT_TEST_MYSQL=host:port:root:password:db` also the upserts on a real MySQL (changed_at, an older answer, the whole
   page kept, the backfill). `php tools/tests/test_source_answers.php` does the same for the other sources.
-- `php tools/tests/test_wowhead_pages.php`: the evidence and what is left out, the queue order, the merge, the crawler download and the extension's (its key, its zip, `api/wowhead-crawler`).
+- `php tools/tests/test_wowhead_pages.php`: the evidence and what is left out, the queue order, the merge, the crawler download and the extension's (its key, its zip, `api/wowhead-crawler`); which guides are due, the guides asked for by hand.

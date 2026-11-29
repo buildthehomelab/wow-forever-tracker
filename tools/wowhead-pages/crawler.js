@@ -5,8 +5,8 @@
 // seconds. A record keeps the facts the imports read: the Quick Facts lines and the rows of each tab (who drops, who
 // sells, ...) with their numbers only. Since record v3 it also carries `full`, the whole page as Wowhead gives it
 // (names, Quick Facts with their text, every tab row whole, the map, the page's text, what its links name), which
-// the tracker keeps in its answers table (app/wowheaddb.php) and never in the cache files; what users wrote (comments,
-// screenshots, guides) is never kept. What it read stays in the tab's IndexedDB, so a reload, a block or a closed tab
+// the tracker keeps in its answers table (app/wowheaddb.php) and never in the cache files (a guide's text too, record
+// v7); screenshots and videos are never kept. What it read stays in the tab's IndexedDB, so a reload, a block or a closed tab
 // loses nothing: load this file again and call WHC.start().
 //
 //   1. open https://www.wowhead.com/forever in a tab, open the console, paste this file
@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 6;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation)
+  const VERSION = 7;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text)
   const SKIPPED = Symbol('expression');
   // tabs that hold what users wrote or uploaded, never game data
   const NOT_DATA = new Set(['comment', 'screenshot', 'video', 'commentpreview', 'replypreview', 'guide', 'forumpost', 'topic', 'user']);
@@ -528,18 +528,107 @@
 
   // ------------------------------------------------------------------ guides (pure)
   //
-  // A guide is text people wrote, and none of it is kept. Some guides hold a table that says what the database pages
-  // do not: Wowhead's Craftsman's Writs guide gives each writ its tier (Journeyman, Expert, Artisan), which is the
-  // band of levels it drops in. Of a guide's tables only the item links are kept, each with the tier its row names.
+  // A guide is text Wowhead's editors wrote: how a dungeon is reached, its bosses and what they do, its rewards. Since
+  // record v7 its text goes in `full` (the answers table only, as every page's words), with the guide's address. The
+  // cache keeps of it only what is numbers: the items its tables link to, each with the tier its row names (Wowhead's
+  // Craftsman's Writs guide gives each writ its tier, Journeyman, Expert, Artisan, the band of levels it drops in).
+  // A guide index (/forever/guides/dungeons, key 'guides:dungeons') names guides: each one it links to is queued.
 
   /** The tier words a guide's row may hold, as numbers. */
   const GUIDE_TIERS = { journeyman: 1, expert: 2, artisan: 3 };
+  /** A guide's path under /<branch>/guide/, as parseKey takes it. */
+  const GUIDE_PATH = /^[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80}){0,3}$/;
+  const GUIDE_TEXT_MAX = 200000;     // characters of a guide's text, and of its markup, kept in full
+  // the markup tags that name a database page, as Wowhead's link types number them (WH.Gatherer.addData)
+  const MARKUP_TYPES = { npc: 1, object: 2, item: 3, itemset: 4, quest: 5, spell: 6, zone: 7, faction: 8, achievement: 10 };
+
+  /** The guide body's markup ([h2]...[/h2], [npc=123], [table]...), as the page's printHtml call to "guide-body" holds
+   *  it, or null when the page has none. */
+  function guideMarkup(html) {
+    const call = /printHtml\(\s*(["'])/g;
+    for (let m; (m = call.exec(html));) {
+      let text, after;
+      try { [text, after] = readString(html, m.index + m[0].length - 1); } catch (error) { continue; }
+      if (/^\s*,\s*["']guide-body["']/.test(html.slice(after, after + 60))) return text;
+    }
+    return null;
+  }
+
+  /** Wowhead markup as text with its line breaks: headings as '## ', list items as '- ', a table row a line with its
+   *  cells between ' | ', a database link as its name with what it is ('Lord Kragg (npc 247195)'; the id alone when
+   *  the page names no name), other tags left out. $links: the page's gathered names (gathered()). */
+  function markupText(markup, links = {}) {
+    const nameOf = (kind, id) => {
+      const row = (links[MARKUP_TYPES[kind]] || {})[id];
+      return row && typeof row.name_enus === 'string' ? row.name_enus : null;
+    };
+    const text = markup
+      .replace(/\r\n?/g, '\n')
+      .replace(/\[(npc|object|item|itemset|quest|spell|zone|faction|achievement)=(\d+)[^\]]*\]/gi, (all, kind, id) => {
+        const name = nameOf(kind.toLowerCase(), id);
+        return name ? name + ' (' + kind.toLowerCase() + ' ' + id + ')' : kind.toLowerCase() + ' ' + id;
+      })
+      .replace(/\[h(\d)\b[^\]]*\]/gi, (all, n) => '\n\n' + '#'.repeat(Math.min(6, Math.max(1, Number(n)))) + ' ')
+      .replace(/\[\/h\d\]/gi, '\n')
+      .replace(/\[li\b[^\]]*\]/gi, '\n- ')
+      .replace(/\[tr\b[^\]]*\]/gi, '\n')
+      .replace(/\[td\b[^\]]*\]/gi, ' | ')
+      .replace(/\[br\]|\[\/(p|div|ul|ol|table|tab|tabs|pad)\]/gi, '\n')
+      .replace(/\[\/?[a-z][\w-]*(?:[= ][^\]]*)?\]/gi, '');
+    return unescapeHtml(text).replace(/[ \t\f\v]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  /** The text of the page's guide-body block (<div id="guide-body"> or class guide-body), when the guide's markup was
+   *  already written out as HTML; null when there is none. */
+  function guideBodyHtml(html) {
+    const open = /<div\b[^>]*\b(?:id|class)="[^"]*\bguide-body\b[^"]*"[^>]*>/i.exec(html);
+    if (!open) return null;
+    const tag = /<(\/?)div\b[^>]*>/gi;
+    tag.lastIndex = open.index + open[0].length;
+    let depth = 1, end = html.length;
+    for (let m; (m = tag.exec(html));) { depth += m[1] ? -1 : 1; if (!depth) { end = m.index; break; } }
+    return htmlText(html.slice(open.index + open[0].length, end)) || null;
+  }
+
+  /** The guides a page links to (/forever/guide/<path>, in a link or in markup), each once, in the page's order. */
+  function guideLinks(html, branch = 'forever') {
+    const text = html.replace(/\\\//g, '/');
+    const out = new Set();
+    const link = new RegExp('/' + branch + '/guide/([a-z0-9-]{1,80}(?:/[a-z0-9-]{1,80}){0,3})(?![a-z0-9-])', 'g');
+    for (const m of text.matchAll(link)) if (GUIDE_PATH.test(m[1])) out.add(m[1]);
+    return [...out];
+  }
+
+  /** What is kept of a guide or a guide index whole: {url, name, title, description, text, markup, links, guides},
+   *  each only when the page has it. */
+  function guideWhole(html, url, branch) {
+    const out = { url };
+    const title = metaTag(html, 'og:title');
+    let name = null;
+    const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+    if (h1) name = htmlText(h1[1]) || null;
+    if (name || title) out.name = name || title;
+    if (title) out.title = title;
+    const description = metaTag(html, 'description');
+    if (description) out.description = description;
+    const links = gathered(html);
+    const markup = guideMarkup(html);
+    // the body as markup; a page that wrote it out as HTML already is read from its guide-body block
+    const text = markup !== null ? markupText(markup, links) : guideBodyHtml(html);
+    if (text) out.text = text.slice(0, GUIDE_TEXT_MAX);
+    if (markup) out.markup = markup.slice(0, GUIDE_TEXT_MAX);
+    if (Object.keys(links).length) out.links = links;
+    const guides = guideLinks(html, branch);
+    if (guides.length) out.guides = guides;
+    if (JSON.stringify(out).length > FULL_MAX) { delete out.links; out.cut = true; }
+    return out;
+  }
 
   /** A guide page as a record: {kind: 'guide', query, status, rows: [{id, tier?}]}: every item a table row of the
    *  guide links to (once; the first row with a tier gives it), with the tier word of a cell of that row. A guide's
    *  page holds its text as Wowhead markup in a script ([tr][td][item=264019][/td]...[td]Journeyman[/td][/tr], its
    *  slashes escaped); a table already turned into HTML (<tr><td><a href=".../item=264019/...">) is read too. */
-  function extractGuide(query, html, httpStatus, finalUrl) {
+  function extractGuide(query, html, httpStatus, finalUrl, branch = 'forever') {
     const record = { kind: 'guide', query, v: VERSION };
     if (httpStatus === 404 || /[?&]notFound=/.test(finalUrl || '')) return Object.assign(record, { status: 'missing' });
     if (httpStatus !== 200 || html.length < 5000 || !/wowhead/i.test(html)) return Object.assign(record, { status: 'blocked', http: httpStatus, bytes: html.length });
@@ -562,7 +651,21 @@
     }
     // a Wowhead page that says nothing of a guide is not understood; a guide without item tables is an empty answer
     if (!byId.size && !/guide/i.test(text)) return Object.assign(record, { status: 'odd', bytes: html.length });
-    return Object.assign(record, { status: 'ok', rows: [...byId.values()].sort((a, b) => a.id - b.id) });
+    return Object.assign(record, { status: 'ok', rows: [...byId.values()].sort((a, b) => a.id - b.id),
+      full: guideWhole(html, 'https://www.wowhead.com/' + branch + '/guide/' + query, branch) });
+  }
+
+  /** A guide index (/forever/guides/dungeons) as a record: {kind: 'guides', query, status, guides: [paths]}, every
+   *  guide it links to (the cache keeps the paths: they are addresses, not words), and the page whole in full. */
+  function extractGuideIndex(query, html, httpStatus, finalUrl, branch = 'forever') {
+    const record = { kind: 'guides', query, v: VERSION };
+    if (httpStatus === 404 || /[?&]notFound=/.test(finalUrl || '')) return Object.assign(record, { status: 'missing' });
+    if (httpStatus !== 200 || html.length < 5000 || !/wowhead/i.test(html)) return Object.assign(record, { status: 'blocked', http: httpStatus, bytes: html.length });
+    const guides = guideLinks(html, branch);
+    if (!guides.length) return Object.assign(record, { status: 'odd', bytes: html.length });
+    const full = guideWhole(html, 'https://www.wowhead.com/' + branch + '/guides/' + query, branch);
+    delete full.markup;
+    return Object.assign(record, { status: 'ok', guides, full });
   }
 
   // ------------------------------------------------------------------ list pages and the whole database (pure)
@@ -752,7 +855,9 @@
     const branch = m[1] || 'forever';
     if (m[2] === 'list') return { branch, kind: 'list', query: m[3], path: '/' + branch + '/' + m[3] };
     // a guide: 'guide:professions/craftsmans-writs-overview-recipes-rewards'
-    if (m[2] === 'guide') return /^[a-z0-9-]{1,80}(\/[a-z0-9-]{1,80}){0,3}$/.test(m[3]) ? { branch, kind: 'guide', query: m[3], path: '/' + branch + '/guide/' + m[3] } : null;
+    if (m[2] === 'guide') return GUIDE_PATH.test(m[3]) ? { branch, kind: 'guide', query: m[3], path: '/' + branch + '/guide/' + m[3] } : null;
+    // a guide index: 'guides:dungeons' (/forever/guides/dungeons), whose guides are queued once it is read
+    if (m[2] === 'guides') return GUIDE_PATH.test(m[3]) ? { branch, kind: 'guides', query: m[3], path: '/' + branch + '/guides/' + m[3] } : null;
     const id = Number(m[3]);
     return Number.isInteger(id) && id > 0 ? { branch, kind: m[2], id, path: '/' + branch + '/' + m[2] + '=' + id } : null;
   }
@@ -828,7 +933,7 @@
     return { p, wait };
   }
 
-  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, extract, extractList, extractGuide, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
+  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, extract, extractList, extractGuide, extractGuideIndex, guideMarkup, markupText, guideBodyHtml, guideLinks, guideWhole, GUIDE_PATH, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------------ the crawl (browser only)
@@ -1026,7 +1131,7 @@
     const k = parseKey(key);
     if (!k) return { answer: 'skip', note: 'not a key' };
     // a Classic page whose Forever page already says enough is not asked
-    if (k.branch !== 'forever' && k.kind !== 'list' && k.kind !== 'guide') {
+    if (k.branch !== 'forever' && k.kind !== 'list' && k.kind !== 'guide' && k.kind !== 'guides') {
       const forever = await pages('readonly', s => s.get(keyOf('forever', k.kind, k.id)));
       if (richEnough(forever)) return { answer: 'skip', note: 'Forever has it' };
     }
@@ -1043,7 +1148,8 @@
       return { answer: 'error', note: error && error.name === 'AbortError' ? 'no answer within a minute' : String(error) };
     } finally { clearTimeout(timer); }
     const record = k.kind === 'list' ? extractList(k.query, html, response.status)
-      : k.kind === 'guide' ? extractGuide(k.query, html, response.status, response.url)
+      : k.kind === 'guide' ? extractGuide(k.query, html, response.status, response.url, k.branch)
+      : k.kind === 'guides' ? extractGuideIndex(k.query, html, response.status, response.url, k.branch)
       : extract(k.kind, k.id, html, response.status, response.url);
     if (k.branch !== 'forever') record.branch = k.branch;
     const answer = classify(response.status, html.length, record);
@@ -1056,6 +1162,11 @@
     outbox.add(key);
     let said = '';
     if (k.kind === 'list' && record.status === 'ok') said = await afterList(record, k.branch);
+    // a guide index: the guides it names, after today's gaps (those the tracker asks for first it queued itself)
+    if (k.kind === 'guides' && record.status === 'ok') {
+      const moved = await prioritize(record.guides.map(g => keyOf(k.branch, 'guide', g)), TIERS.later);
+      said = record.guides.length + ' guides named, ' + moved.moved + ' queued';
+    }
     // what a gap's page names comes next: the creatures and chests of an item, who gives or takes a quest
     const worth = k.branch === 'forever' && (k.kind === 'item' || k.kind === 'quest') ? namedTier(tierOf(state.tiers, key)) : null;
     if (worth !== null) {
