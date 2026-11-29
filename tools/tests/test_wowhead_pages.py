@@ -24,6 +24,11 @@ class Clean(unittest.TestCase):
         self.assertEqual(record, {'id': 5, 'fetched': 100, 'v': 1, 'status': 'ok', 'quick': ['Level: 13'],
                                   'tabs': {'dropped-by': {'template': 'npc', 'rows': [{'id': 1, 'count': 2, 'outof': 30, 'react': [-1, None]}]}}, 'map': {'33': [{'coords': [[1.5, 2]]}]}})
 
+    def test_a_kill_s_reputation_is_kept_as_numbers(self):
+        gains = [{'faction': 529, 'value': 5, 'until': 4}, {'faction': 609, 'value': 5, 'mode': 1, 'players': 40}]
+        self.assertEqual(wp.clean(page('npc', 1785, reputation=gains))['reputation'], gains)
+        self.assertNotIn('reputation', wp.clean(page('npc', 1785, reputation=[{'faction': 529, 'name': 'Argent Dawn'}])))
+
     def test_text_never_enters_the_cache(self):
         record = wp.clean(page('item', 5, tabs={'sold-by': {'template': 'npc', 'rows': [{'id': 1, 'name': 'A vendor'}, {'id': 2, 'cost': [5]}]},
                                                  'bad tab!': {'rows': []}}, quick=['ok', 'x' * 301, 5, 'two\nlines'], series=['text']))

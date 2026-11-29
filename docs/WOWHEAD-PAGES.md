@@ -37,6 +37,19 @@ A page Wowhead does not have is kept as `"status": "missing"`, so that it is not
 A creature's or object's page also keeps the model display ids its model viewer shows (`"model": [140708]`, record
 version 2): a creature the server has no template for needs one.
 
+**What a kill gives** (record version 6). An npc page's *Gains* section says what killing the creature gives: "After
+killing this NPC you will gain: 5 reputation with Argent Dawn (stops at Friendly)". A creature page keeps it as
+`"reputation": [{"faction": 529, "value": 5, "until": 4}]`, numbers only: `faction` the id the faction's link names (0
+when the line has no link: `full.reputation` has its name), `value` the reputation (below 0 for a loss, as Everlook's
+-25), `until` the standing it stops at as `creature_onkill_reputation.MaxStanding` counts them (0 Hated ... 4 Friendly,
+5 Honored, ... 7 Exalted; no `until`: it never stops). A creature with more than one version labels each group ("40
+Player", "20 Player", "Seasonal 40 Player", "SoM 20 Player", "Normal"): `players` is the raid size, `mode` 1 Seasonal, 2
+Season of Mastery, 3 Heroic (no `mode`: the game as it is). `full.reputation` holds the same with the faction's `name`
+and the group's `label`. No other source the tracker reads says this: Icy Veins' npc rows, EG Link and the tooltips
+have no kill reputation. Pages read before record version 6 are read again for the server's creatures whose kill gives
+reputation and for the creatures of a faction template that mostly does (`wowhead_pages_reputation_queue`, tier 5
+`missing`).
+
 **No pins inside dungeons.** The map pins are the page's `g_mapperData`, `{zone: [{count, coords: [[x%, y%]...],
 uiMapId}]}`, kept whole. Wowhead's Forever database has no pins inside instances: the page says only where the
 creature is ("This NPC can be found in Blackmaw Hold."), with no map and no count, while a zone with pins gets its count
@@ -154,7 +167,7 @@ A whole crawl is days of pages, so the queue is always in the order of what a pa
 | 3 `gapOther` | the items that only lack a source | each is an item players cannot get yet |
 | 4 `namedOther` | what a tier-3 page names | |
 | 4.5 `later` | what a release phase not open yet needs: its quests, the creatures and objects they name, its items ([GATHER.md](GATHER.md)) | read before the phase opens |
-| 5 `missing` | the server's creatures and objects whose data is missing: vendors that sell nothing, trainers that teach nothing, chests that hold nothing, creatures without loot (the ones with no service first) | fills holes in what is already in the world |
+| 5 `missing` | the server's creatures and objects whose data is missing: vendors that sell nothing, trainers that teach nothing, chests that hold nothing, creatures without loot (the ones with no service first); the creatures whose kill gives reputation on the server, and their faction-mates, held from before record v6 ([what a kill gives](#what-is-kept-of-a-page)) | fills holes in what is already in the world |
 | 6 | the rest of Forever | measures again what the server already has |
 | 8 | Classic | only where Forever's counts are thin |
 

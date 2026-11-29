@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 5;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole)
+  const VERSION = 6;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation)
   const SKIPPED = Symbol('expression');
   // tabs that hold what users wrote or uploaded, never game data
   const NOT_DATA = new Set(['comment', 'screenshot', 'video', 'commentpreview', 'replypreview', 'guide', 'forumpost', 'topic', 'user']);
@@ -344,12 +344,68 @@
     tag.lastIndex = open.index + open[0].length;
     let depth = 1, end = html.length;
     for (let m; (m = tag.exec(html));) { depth += m[1] ? -1 : 1; if (!depth) { end = m.index; break; } }
-    const inner = html.slice(open.index + open[0].length, end)
+    const text = htmlText(html.slice(open.index + open[0].length, end));
+    return text ? text.slice(0, 50000) : null;
+  }
+
+  /** A piece of a page's HTML as text with its line breaks: scripts left out, a line for every block. */
+  function htmlText(fragment) {
+    const inner = fragment
       .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, '')
       .replace(/<br\s*\/?>|<\/(p|div|h\d|li|tr|table)>/gi, '\n')
       .replace(/<[^>]+>/g, '');
-    const text = unescapeHtml(inner).replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-    return text ? text.slice(0, 50000) : null;
+    return unescapeHtml(inner).replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // the standings a gain stops at, as the server numbers them (creature_onkill_reputation MaxStanding)
+  const STANDINGS = { hated: 0, hostile: 1, unfriendly: 2, neutral: 3, friendly: 4, honored: 5, revered: 6, exalted: 7 };
+  // what a group of gains is for: 0 the game as it is (no label, Normal), 1 Seasonal, 2 Season of Mastery, 3 Heroic
+  const GAIN_MODES = [[/\bseasonal\b/i, 1], [/\bsom\b|season of mastery/i, 2], [/\bheroic\b/i, 3]];
+
+  /**
+   * What killing the creature gives, from the page's "Gains" section ("After killing this NPC you will gain: 5
+   * reputation with Argent Dawn (stops at Friendly)"): [{faction, value, until?, mode?, players?, name, label?}], in
+   * the page's order. faction is the id its link names (0 when there is no link), value may be below 0, until the
+   * standing it stops at (STANDINGS). A page that gives more than one version ("40 Player", "Seasonal 40 Player",
+   * "SoM 20 Player", "Normal") labels each group: mode (GAIN_MODES) and players say which. name and label are text,
+   * for the whole page only.
+   */
+  function reputation(html) {
+    const at = html.search(/After killing this NPC you will gain/i);
+    if (at < 0) return [];
+    // the section ends with the next heading (Guides, Related); a page that has none is read 20,000 characters on
+    const rest = html.slice(at, at + 20000);
+    const next = rest.slice(1).search(/<h[1-3]\b/i);
+    const section = next >= 0 ? rest.slice(0, next + 1) : rest;
+    // a faction link becomes \u0001id\u0002 before the tags go, so its line keeps the id
+    const marked = section.replace(/<a\b[^>]*?href="[^"]*?\bfaction=(\d+)[^"]*"[^>]*>/gi, '\u0001$1\u0002');
+    const out = [];
+    let label = '';
+    for (const raw of htmlText(marked).replace(/^[\s\S]*?you will gain:?/i, '').split('\n')) {
+      const ids = [...raw.matchAll(/\u0001(\d+)\u0002/g)].map(m => Number(m[1]));
+      const line = raw.replace(/\u0001\d+\u0002/g, '').replace(/[\u0001\u0002]/g, '').trim();
+      const m = /^(.*?[^\d,\-\s]\s*)?(-?\d[\d,]*) reputation with (.+?)(?:\s*\(stops at ([A-Za-z]+)\))?\.?$/.exec(line);
+      if (!m) {
+        // a label on a line of its own ("40 Player"), or the end of the gains
+        if (/^(normal|heroic|seasonal|som|season of mastery)?\s*(\d+ player)?$/i.test(line) && line) { label = line; continue; }
+        if (line) break;
+        continue;
+      }
+      if (m[1] && m[1].trim()) label = m[1].trim();
+      const gain = { faction: ids.length ? ids[ids.length - 1] : 0, value: Number(m[2].replace(/,/g, '')) };
+      if (m[4] && m[4].toLowerCase() in STANDINGS) gain.until = STANDINGS[m[4].toLowerCase()];
+      if (label) {
+        const mode = (GAIN_MODES.find(([re]) => re.test(label)) || [0, 0])[1];
+        if (mode) gain.mode = mode;
+        const players = /(\d+)\s*player/i.exec(label);
+        if (players) gain.players = Number(players[1]);
+        gain.label = label;
+      }
+      gain.name = m[3].trim();
+      out.push(gain);
+      if (out.length >= 40) break;
+    }
+    return out;
   }
 
   /** The Quick Facts lines with their text: the markup as Wowhead writes it, link texts and all. */
@@ -428,6 +484,8 @@
     if (Object.keys(links).length) out.links = links;
     const comments = commentsWhole(html);
     if (comments.length) out.comments = comments;
+    const gains = reputation(html);
+    if (gains.length) out.reputation = gains;
     if (JSON.stringify(out).length > FULL_MAX) { delete out.links; out.cut = true; }
     if (JSON.stringify(out).length > FULL_MAX && out.comments) out.comments = out.comments.slice(0, 20);
     if (JSON.stringify(out).length > FULL_MAX && out.tabs) {
@@ -459,6 +517,11 @@
     if (kind === 'quest') { const series = questSeries(html); if (series) record.series = series; }
     const said = commentLinks(html);
     if (said.length) record.comments = said;
+    if (kind === 'npc') {
+      // what a kill gives: numbers only here (faction, value, until, mode, players), the names in full
+      const gains = reputation(html).map(({ name, label, ...numbers }) => numbers);
+      if (gains.length) record.reputation = gains;
+    }
     record.full = whole(html);
     return record;
   }
@@ -765,7 +828,7 @@
     return { p, wait };
   }
 
-  const api = { commentLinks, commentsWhole, whole, pageText, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, extract, extractList, extractGuide, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
+  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, extract, extractList, extractGuide, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------------ the crawl (browser only)

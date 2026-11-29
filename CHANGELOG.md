@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Wowhead npc pages keep what a kill gives.** The crawler (record version 6) reads a creature page's *Gains*
+  section ("After killing this NPC you will gain: 5 reputation with Argent Dawn (stops at Friendly)") into
+  `reputation: [{faction, value, until?, mode?, players?}]`, numbers only, with the names in `full.reputation`; until
+  now no source the tracker reads said which faction a kill gives and how much. The server's creatures whose kill gives
+  reputation, and their faction-mates, are read again (tier `missing`). See docs/WOWHEAD-PAGES.md.
+
 - **The `price` check ignores vendor rows the core drops.** A row whose ExtendedCost is in neither ItemExtendedCost.db2
   nor its hotfixes is skipped on load ("wrong ExtendedCost, ignore"), so it asks nothing. The eight PvP tabards have
   such old TBC honor rows beside their gold-price rows and were flagged as sold for free.
