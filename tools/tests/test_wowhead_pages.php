@@ -451,4 +451,20 @@ ksort($targets['npc']); ksort($targets['object']);
 check(array_keys($targets['npc']) === [30, 31, 77] && array_keys($targets['object']) === [40, 44, 8800],
     'a gap quest\'s comment links, the ender before it and the giver after it: ' . json_encode(array_map('array_keys', $targets)));
 
+// what a kill gives (crawler v6): kept in the cache as numbers; the creatures it is read again for
+$clean = wowhead_pages_clean(['kind' => 'npc', 'id' => 1785, 'fetched' => 1000, 'v' => 6, 'status' => 'ok', 'quick' => [], 'tabs' => [],
+    'reputation' => [['faction' => 529, 'value' => 5, 'until' => 4], ['faction' => 609, 'value' => 5, 'mode' => 1, 'players' => 40]]]);
+check($clean['reputation'] === [['faction' => 529, 'value' => 5, 'until' => 4], ['faction' => 609, 'value' => 5, 'mode' => 1, 'players' => 40]], 'a kill\'s reputation is kept, numbers only');
+$clean = wowhead_pages_clean(['kind' => 'npc', 'id' => 1785, 'fetched' => 1000, 'v' => 6, 'status' => 'ok', 'quick' => [], 'tabs' => [], 'reputation' => [['faction' => 529, 'name' => 'Argent Dawn']]]);
+check(!isset($clean['reputation']), 'a reputation with a name in it is no fact of the cache');
+$now = time();
+$left = wowhead_pages_reputation_queue([1, 2, 3, 4, 5], [
+    ['id' => 1, 'fetched' => $now, 'v' => 5, 'status' => 'ok'],        // read before v6: again
+    ['id' => 2, 'fetched' => $now, 'v' => 6, 'status' => 'ok'],        // held with it
+    ['id' => 3, 'fetched' => $now, 'v' => 1, 'status' => 'missing'],   // no such page, lately
+    ['id' => 9, 'fetched' => $now, 'v' => 1, 'status' => 'ok'],        // not asked for
+]);
+check($left === [1, 4, 5], 'the creatures read again for what a kill gives: before v6 or never read: ' . json_encode($left));
+check(wowhead_pages_reputation_queue([]) === [], 'none asked, none read');
+
 ft_test_done();

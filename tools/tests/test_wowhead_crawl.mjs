@@ -59,7 +59,7 @@ test('the whole page: names, text, Quick Facts with their links, every tab row w
   assert.equal(full.tabs['contained-in-object'].rows[0].name, 'Shared Row');
   assert.deepEqual(full.links, { 1: { 939: { name_enus: 'Kurzen Elite' } }, 3: { 216616: { name_enus: 'Fixture Item', quality: 3 }, 20558: { name_enus: 'Warsong Mark', quality: 1 } } });
   assert.deepEqual(full.map, { 33: [{ count: 2, coords: [[41.2, 9.4], [42, 10]] }] });
-  assert.equal(page.v, 5);
+  assert.equal(page.v, 6);
 });
 
 test('the comment listview is no tab of the whole page', () => {
@@ -375,6 +375,36 @@ test('a guide: the items its tables link to, each with the tier its row names, a
   assert.deepEqual(crawler.parseKey('guide:' + query), { branch: 'forever', kind: 'guide', query, path: '/forever/guide/' + query });
   assert.equal(crawler.parseKey('guide:../admin'), null);
   assert.equal(crawler.parseKey('guide:a//b'), null);
+});
+
+// an npc page's Gains section as the tracker's answers table shows it in the page text (2026-11-28: Skeletal Terror,
+// Cenarion Hold's Anubisath, Southshore's Booty Bay "Normal" label, Everlook's -25, a Guides heading after it)
+const gains = (body) => '<html><head></head><body> wowhead ' + 'x'.repeat(6000) + '<script>var g_pageInfo = {type: 1, typeId: 15537, name: "Anubisath Warrior"};</script>'
+  + '<div class="text"><h1>Anubisath Warrior</h1>This NPC can be found in <a href="/forever/zone=3428">Ahn\'Qiraj</a>.<h2 class="heading-size-3">Gains</h2>'
+  + '<div>After killing this NPC you will gain:</div>' + body + '<h2 class="heading-size-3">Related</h2><div>10 reputation with nobody</div></div></body></html>';
+const rep = (value, id, name, stops) => `<div><span>${value} reputation with <a href="/forever/faction=${id}/x-y" class="q1">${name}</a>${stops ? ` (stops at ${stops})` : ''}</span></div>`;
+
+test('what a kill gives: faction, value and the standing it stops at, numbers in the record, names in the whole page', () => {
+  const html = gains(rep(5, 529, 'Argent Dawn', 'Friendly') + rep('1,000', 59, 'Thorium Brotherhood') + rep(-25, 577, 'Everlook'));
+  const page = crawler.extract('npc', 15537, html, 200, '');
+  assert.deepEqual(page.reputation, [{ faction: 529, value: 5, until: 4 }, { faction: 59, value: 1000 }, { faction: 577, value: -25 }]);
+  assert.deepEqual(page.full.reputation[0], { faction: 529, value: 5, until: 4, name: 'Argent Dawn' });
+  assert.ok(!JSON.stringify({ ...page, full: null }).includes('Argent'));
+  assert.equal(crawler.extract('item', 15537, html, 200, '').reputation, undefined);   // an item page has no kill
+  assert.deepEqual(crawler.extract('npc', 15537, gains(''), 200, '').reputation, undefined);
+});
+
+test('what a kill gives in each version of the creature: 40 and 20 Player, Seasonal, SoM, Normal', () => {
+  const html = gains('<div><b>40 Player</b><ul><li>' + rep(5, 609, 'Cenarion Circle') + '</li><li>' + rep(100, 910, 'Brood of Nozdormu', 'Hated') + '</li></ul></div>'
+    + '<div><b>20 Player</b>' + rep(5, 609, 'Cenarion Circle') + '</div><div><b>SoM 20 Player</b>' + rep(5, 609, 'Cenarion Circle') + '</div>'
+    + '<div><b>Seasonal 40 Player</b>' + rep(5, 609, 'Cenarion Circle') + '</div><div><b>Normal</b>' + rep(5, 529, 'Argent Dawn', 'Honored') + '</div>');
+  assert.deepEqual(crawler.extract('npc', 15537, html, 200, '').reputation, [
+    { faction: 609, value: 5, players: 40 }, { faction: 910, value: 100, until: 0, players: 40 }, { faction: 609, value: 5, players: 20 },
+    { faction: 609, value: 5, mode: 2, players: 20 }, { faction: 609, value: 5, mode: 1, players: 40 }, { faction: 529, value: 5, until: 5 }]);
+  // a label in a block of its own, and a name without a link (faction 0: the importer finds it by name)
+  const own = crawler.reputation(gains('<h4>Seasonal 40 Player</h4><div>15 reputation with Argent Dawn (stops at Revered)</div><p>Guides</p><div>5 reputation with x</div>'));
+  assert.deepEqual(own, [{ faction: 0, value: 15, until: 6, mode: 1, players: 40, label: 'Seasonal 40 Player', name: 'Argent Dawn' }]);
+  assert.equal(crawler.VERSION >= 6, true);
 });
 
 console.log(passed + ' tests passed');

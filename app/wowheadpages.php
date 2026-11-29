@@ -960,8 +960,9 @@ function wowhead_pages_clean($record): ?array
         $out['tabs'][(string)$name] = $kept;
     }
     if (!$out['tabs']) $out['tabs'] = new stdClass();
-    // map, series, and what players' comments link to (crawler v4: [[rating, [[role, kind, id]...]]...], numbers only)
-    foreach (['map', 'series', 'comments'] as $extra) if (!empty($record[$extra]) && wowhead_pages_numbers_only($record[$extra])) $out[$extra] = $record[$extra];
+    // map, series, what players' comments link to (crawler v4: [[rating, [[role, kind, id]...]]...]) and what a kill
+    // gives (crawler v6: [{faction, value, until?, mode?, players?}...]), numbers only
+    foreach (['map', 'series', 'comments', 'reputation'] as $extra) if (!empty($record[$extra]) && wowhead_pages_numbers_only($record[$extra])) $out[$extra] = $record[$extra];
     // the model display ids of a creature's or object's page (crawler v2)
     if (!empty($record['model']) && is_array($record['model']) && array_is_list($record['model']))
         $out['model'] = array_values(array_slice(array_filter($record['model'], fn($m) => is_int($m) && $m > 0), 0, 8));
@@ -1316,12 +1317,55 @@ function wowhead_pages_queue(): array
     // the creatures and objects whose comments may name a missing giver or ender (wowhead_comments_queue): read in the
     // gaps' own tier, right after the quests' pages
     $queue['comments'] = wowhead_comments_queue(['noGiver' => $gaps['noGiver'], 'noEnder' => $gaps['noEnder']]);
+    // the creatures whose kill gives reputation on the server, and their faction-mates: their page read again once the
+    // crawler keeps what a kill gives (record v6), for the kill-reputation check
+    $queue['reputation'] = wowhead_pages_reputation_queue(wowhead_pages_reputation_ids());
     foreach (wowhead_pages_missing_data() as $kind => $list) {
         $have = [];
         foreach (wowhead_pages_each($kind) as $page) if (!wowhead_stale((int)($page['fetched'] ?? 0), ($page['status'] ?? '') === 'missing', (int)$page['id'])) $have[(int)$page['id']] = true;
         $queue[$kind] = array_values(array_filter($list, fn($id) => !isset($have[$id])));
     }
     return $queue;
+}
+
+// ---------------------------------------------------------------- what a kill gives
+//
+// Wowhead's npc page says what killing the creature gives ("Gains: After killing this NPC you will gain: 5 reputation
+// with Argent Dawn (stops at Friendly)"); the crawler keeps it since record v6 as reputation: [{faction, value, until?,
+// mode?, players?}] (until: the standing it stops at, as creature_onkill_reputation's MaxStanding counts them; mode 1
+// Seasonal, 2 Season of Mastery, 3 Heroic; players: "40 Player"). Pages held from before are read again for the
+// creatures the kill-reputation check looks at.
+
+const WOWHEAD_PAGES_REPUTATION_V = 6;   // the crawler's record version that keeps what a kill gives
+
+/** The spawned creatures whose kill gives reputation on the server, and the spawned creatures of a faction template
+ *  that mostly does (the few of it that give none may be the ones that should), in id order. */
+function wowhead_pages_reputation_ids(): array
+{
+    try {
+        $spawned = 'SELECT ct.entry, ct.faction, (o.creature_id IS NOT NULL) gives FROM creature_template ct JOIN (SELECT DISTINCT id FROM creature) c ON c.id = ct.entry
+            LEFT JOIN (SELECT DISTINCT creature_id FROM creature_onkill_reputation) o ON o.creature_id = ct.entry';
+        return array_map(fn($r) => (int)$r['entry'], rows("SELECT x.entry FROM ($spawned) x
+            LEFT JOIN (SELECT faction FROM ($spawned) y GROUP BY faction HAVING SUM(gives) * 2 >= COUNT(*)) f ON f.faction = x.faction
+            WHERE x.gives OR f.faction IS NOT NULL ORDER BY x.entry", [], 'world'));
+    } catch (Throwable $e) {
+        return [];   // no world database: nothing to compare with
+    }
+}
+
+/** Of $ids, the creatures whose page is not held with what a kill gives (record v6), or is due again. */
+function wowhead_pages_reputation_queue(array $ids, ?array $pages = null): array
+{
+    if (!$ids) return [];
+    $want = array_flip($ids);
+    foreach ($pages ?? wowhead_pages_each('npc') as $page) {
+        $id = (int)($page['id'] ?? 0);
+        if (!isset($want[$id])) continue;
+        $missing = ($page['status'] ?? '') === 'missing';
+        if (!$missing && (int)($page['v'] ?? 0) < WOWHEAD_PAGES_REPUTATION_V) continue;
+        if (!wowhead_stale((int)($page['fetched'] ?? 0), $missing, $id)) unset($want[$id]);
+    }
+    return array_keys($want);
 }
 
 /**
@@ -1379,6 +1423,8 @@ function wowhead_pages_crawler(array $queue, bool $full = false): string
     // pages the answers table holds that are due again (wowhead_db_due_pages): with the creatures and objects whose data
     // is missing, before the rest of the database; a page already queued worth more stays where it is
     foreach ($queue['recheck'] ?? [] as $kind => $ids) $put((string)$kind, (array)$ids, 'missing');
+    // what a kill gives (wowhead_pages_reputation_queue): a copy the tab read before record v6 is read again
+    $put('npc', $queue['reputation'] ?? [], 'missing', WOWHEAD_PAGES_REPUTATION_V);
     if ($full) $lines[] = '  await WHC.full();';
     $lines[] = '  WHC.start();';
     $lines[] = "  console.log('Wowhead crawler: ' + (await WHC.status()).queued + ' pages queued. WHC.status() says how far it is; WHC.save() saves what it read.');";
