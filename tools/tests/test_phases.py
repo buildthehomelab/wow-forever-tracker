@@ -208,10 +208,12 @@ class Assign(unittest.TestCase):
         c, x = content(), ctx()
         c['item'][4444] = {}
         x['creates'][4444] = {700}
+        x['teaches'][600] = {4444}                   # and it teaches mount 20's spell, as 23713 teaches the Hippogryph Hatchling
         x['obtainable'] = {9}
         facts = dict(FACTS, wowhead_black_market={4444, 9})
         tagged = phases.assign(c, x, listed, facts)
         self.assertEqual(tagged[('item', 4444)], 3)  # the third phase here
+        self.assertEqual(tagged[('mount', 20)], 3)   # what it teaches waits with it
         self.assertNotIn(('item', 9), tagged)       # the vendor's item is obtainable
         self.assertEqual(facts['wowhead_black_market_tagged'], {4444})
         # once the analysis finds it obtainable, the spell is a real source again
