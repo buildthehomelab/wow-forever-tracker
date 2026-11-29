@@ -37,7 +37,7 @@ a classic-db card; a VMaNGOS card may change a classic-db row.
 
 `python tools/vmangos_pack.py db-13a411e.zip out.cdbpack` makes the VMaNGOS pack from the release zip of
 [vmangos/core](https://github.com/vmangos/core/releases/tag/db_latest) (or from the `mangos.sql` inside it): about
-450 kB, in 25 seconds. VMaNGOS keeps every row with the patches it belongs to; the pack keeps patch 1.12 only (the
+500 kB, in 20 seconds. VMaNGOS keeps every row with the patches it belongs to; the pack keeps patch 1.12 only (the
 newest version of a template up to 1.12, a loot, spawn or event row only when 1.12 is in its range, a trainer line or
 spell by the 1.12.1 client build 5875), renames the columns to cmangos' and is made by the same code as the classic-db
 pack. It leaves out what players could never reach, which VMaNGOS keeps and classic-db does not: vendors never spawned,
@@ -48,6 +48,58 @@ its ready spawns (docs/SPAWNS.md). Make the pack again to get them. Its holiday 
 apply a holiday's card from one database only. The analysis reads both packs: a spell either teaches counts as taught,
 and an item is "given out nowhere" only when neither gives it out. Send either `.cdbpack` on the Imports page: the pack
 names its source and is kept as that source's one pack (`data/vmangos/pack.cdbpack`, `data/classicdb/pack.cdbpack`).
+
+**Resistances (format 6).** The pack also holds the six school resistances of every creature the dump knows:
+`resistances` gives each creature that resists a school its `[holy, fire, nature, frost, shadow, arcane]`, schools 1
+to 6 as the realm's `creature_template_resistance` numbers them (VMaNGOS' `holy_res` … `arcane_res` of the 1.12
+version of the template, classic-db's `ResistanceHoly` … `ResistanceArcane`; a resistance may be below zero), and
+`resists_nothing` lists the other creatures, whose six are all 0. A creature in neither is one the dump does not know
+(the realm's own creatures, those of later patches). A dump without the columns gives both empty: it does not say
+nothing resists. No analysis reads them yet; the import keeps each as one record of the answers table
+(`pack.json#/resistances`, `pack.json#/resists_nothing`, [The answers table](#the-answers-table)). The latest VMaNGOS
+pack: 1,098 creatures that resist and 9,283 that resist nothing. Make the pack again to get them.
+
+Each creature the realm or VMaNGOS gives a resistance, the realm's six next to VMaNGOS' (The Forge › Query, database
+*tracker*; `world_ptr` stands for the world database the tracker reads, `[database] world`: put its name there). `verdict`: `same`, `differs`, or `not in VMaNGOS` (no answer):
+
+    WITH pack AS (
+      SELECT MAX(IF(ref = 'pack.json#/resistances', data, NULL)) AS resisting, MAX(IF(ref = 'pack.json#/resists_nothing', data, NULL)) AS nothing
+      FROM ft_source_answers WHERE source = 'vmangos' AND kind = 'pack' AND status <> 'gone' AND ref IN ('pack.json#/resistances', 'pack.json#/resists_nothing')),
+    vmangos AS (
+      SELECT CAST(k.entry AS UNSIGNED) AS entry, JSON_EXTRACT(pack.resisting, CONCAT('$."', k.entry, '"')) AS schools
+      FROM pack, JSON_TABLE(JSON_KEYS(pack.resisting), '$[*]' COLUMNS (entry VARCHAR(10) PATH '$')) AS k),
+    realm AS (
+      SELECT CreatureID AS entry, JSON_ARRAY(SUM(IF(School = 1, Resistance, 0)), SUM(IF(School = 2, Resistance, 0)), SUM(IF(School = 3, Resistance, 0)),
+        SUM(IF(School = 4, Resistance, 0)), SUM(IF(School = 5, Resistance, 0)), SUM(IF(School = 6, Resistance, 0))) AS schools
+      FROM world_ptr.creature_template_resistance GROUP BY CreatureID),
+    creatures AS (SELECT entry FROM realm UNION SELECT entry FROM vmangos)
+    SELECT c.entry, t.name, COALESCE(realm.schools, JSON_ARRAY(0, 0, 0, 0, 0, 0)) AS realm,
+      CASE WHEN vmangos.entry IS NOT NULL THEN vmangos.schools WHEN JSON_CONTAINS(pack.nothing, CAST(c.entry AS JSON)) THEN JSON_ARRAY(0, 0, 0, 0, 0, 0) END AS vmangos,
+      CASE WHEN vmangos.entry IS NULL AND NOT JSON_CONTAINS(pack.nothing, CAST(c.entry AS JSON)) THEN 'not in VMaNGOS'
+           WHEN COALESCE(realm.schools, JSON_ARRAY(0, 0, 0, 0, 0, 0)) = COALESCE(vmangos.schools, JSON_ARRAY(0, 0, 0, 0, 0, 0)) THEN 'same' ELSE 'differs' END AS verdict
+    FROM creatures AS c JOIN pack LEFT JOIN realm ON realm.entry = c.entry LEFT JOIN vmangos ON vmangos.entry = c.entry
+    LEFT JOIN world_ptr.creature_template AS t ON t.entry = c.entry
+    ORDER BY verdict, c.entry
+
+**Immunities (format 6).** `immunities` gives each creature immune to a mechanic or a school its `[mechanic mask,
+school mask]`: VMaNGOS' `mechanic_immune_mask` and `school_immune_mask` of the 1.12 template (classic-db's
+`MechanicImmuneMask`, `SchoolImmuneMask`), in the masks of the 1.12 servers: bit *mechanic − 1* (1 charm, 2
+disorient, … 14 snare …) and bit *school* (0 physical, 1 holy … 6 arcane). A creature the pack knows (in `resistances`
+or `resists_nothing`) and not here is immune to nothing; a dump without the columns gives it empty. The import keeps
+it as one record (`pack.json#/immunities`). The latest VMaNGOS pack: 1,687 creatures. The realm keeps immunities as
+`creature_template.CreatureImmunitiesId`, a row of CreatureImmunities, not masks: the lookup puts them side by side,
+for each realm creature with one or with VMaNGOS immunities (same database note as above):
+
+    WITH pack AS (
+      SELECT data AS immune FROM ft_source_answers WHERE source = 'vmangos' AND kind = 'pack' AND ref = 'pack.json#/immunities' AND status <> 'gone'),
+    vmangos AS (
+      SELECT CAST(k.entry AS UNSIGNED) AS entry, JSON_EXTRACT(pack.immune, CONCAT('$."', k.entry, '"[0]')) AS mechanics,
+        JSON_EXTRACT(pack.immune, CONCAT('$."', k.entry, '"[1]')) AS schools
+      FROM pack, JSON_TABLE(JSON_KEYS(pack.immune), '$[*]' COLUMNS (entry VARCHAR(10) PATH '$')) AS k)
+    SELECT t.entry, t.name, t.CreatureImmunitiesId, v.mechanics AS vmangos_mechanic_mask, v.schools AS vmangos_school_mask
+    FROM world_ptr.creature_template AS t LEFT JOIN vmangos AS v ON v.entry = t.entry
+    WHERE t.CreatureImmunitiesId <> 0 OR v.entry IS NOT NULL
+    ORDER BY t.entry
 
 What follows holds for both; the examples are classic-db's.
 

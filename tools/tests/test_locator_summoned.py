@@ -54,7 +54,7 @@ class Spawning(unittest.TestCase):
         tables['creature_spawn_entry'] = [{'guid': 2, 'entry': 600}]
         tables['game_event_creature'] = [{'guid': 1, 'event': 17}]
         made = classicdb_pack.pack(tables, '2026-11-17')
-        self.assertEqual((made['format'], made['never_spawned'], made['event_only']), (5, [601, TEMPLAR], {str(SHADOW): [17]}))
+        self.assertEqual((made['format'], made['never_spawned'], made['event_only']), (6, [601, TEMPLAR], {str(SHADOW): [17]}))
 
 
 class Notes(unittest.TestCase):

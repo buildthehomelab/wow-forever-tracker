@@ -128,7 +128,7 @@ class VmangosPack(unittest.TestCase):
         self.pack = vmangos_pack.pack(vmangos_pack.read(io.StringIO(DUMP)), '2026-11-16')
 
     def test_names_its_source(self):
-        self.assertEqual((self.pack['source'], self.pack['licence'], self.pack['format']), ('VMaNGOS', 'GPL-2.0', 5))
+        self.assertEqual((self.pack['source'], self.pack['licence'], self.pack['format']), ('VMaNGOS', 'GPL-2.0', 6))
         self.assertEqual(self.pack['version'], 'VMaNGOS world database, migration 20261111193532, patch 1.12')
 
     def test_trainers_of_1_12_through_templates(self):
@@ -151,6 +151,23 @@ class VmangosPack(unittest.TestCase):
         self.assertEqual(self.pack['never_spawned'], [500], 'a spawn of any patch counts (Doctor Gustaf in 1.2)')
         self.assertEqual(self.pack['event_only'], {'14829': [4], '600': [4]},
                          'a spawn an event removes stands the rest of the year (601)')
+
+    def test_resistances_of_1_12(self):
+        self.assertEqual((self.pack['resistances'], self.pack['resists_nothing'], self.pack['immunities']), ({}, [], {}),
+                         'a dump without resistance columns says nothing, not that nothing resists')
+        tables = vmangos_pack.read(io.StringIO(DUMP))
+        schools = {(12939, 0): (0, 50, 0, 0, 0, 0), (12939, 10): (0, 93, 15, 15, 186, -15), (2836, 0): (0, 0, 0, 0, 0, 0)}
+        for row in tables['creature_template']:
+            for column, value in zip(('holy_res', 'fire_res', 'nature_res', 'frost_res', 'shadow_res', 'arcane_res'),
+                                     schools.get((row['entry'], row['patch']), (0,) * 6)):
+                row[column] = value
+            row['mechanic_immune_mask'] = 1 << 13 if row['entry'] == 2836 else 0
+            row['school_immune_mask'] = 4 if row['entry'] == 2836 else 0
+        made = vmangos_pack.pack(tables, '2026-11-28')
+        self.assertEqual(made['immunities'], {'2836': [8192, 4]}, 'mechanic mask, school mask: only creatures immune to something')
+        self.assertEqual(made['resistances'], {'12939': [0, 93, 15, 15, 186, -15]},
+                         'the 1.12 version, schools 1 (holy) to 6 (arcane), a resistance below zero kept')
+        self.assertEqual(made['resists_nothing'], [500, 600, 2836], 'every other creature: all six are 0')
 
     def test_unreachable_givers_dropped(self):
         out = {'creature': [{'id': 600}, {'id': 0}], 'creature_spawn_entry': [{'guid': 2, 'entry': 601}],
