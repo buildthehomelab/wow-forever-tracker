@@ -468,10 +468,16 @@ def assign(content, ctx, phases, facts):
     # An item the server gives in no way that Wowhead says live sells on the Black Market (the Black Market Auction
     # House, bids in gold): it waits in the phase marked wowhead_black_market until the realm's Black Market stocks it
     # (blackmarket_template) or another source gives it. Before the no-source rule: such a page often names no source tab.
+    # A source here is any row that names the item, a spell that creates it included; the analysis (ft.rules,
+    # ctx['obtainable']) knows which of those a player can use. A Black Market item an old spell nobody casts or learns
+    # creates (the Riding Turtle 23720 from the trading card spell 30193, the Hippogryph Hatchling 23713 and White Tiger
+    # Cub 23712 likewise) is not obtainable, so it waits for the Black Market too.
+    obtainable = ctx.get('obtainable')
     market = next((number for number, phase in enumerate(phases, 1) if phase.get('wowhead_black_market')), 0)
     if market:
         for item in facts.get('wowhead_black_market', ()):
-            if item in content.get('item', {}) and item not in sources and item not in fixed['item']:
+            given = item in sources and (obtainable is None or item in obtainable)
+            if item in content.get('item', {}) and not given and item not in fixed['item']:
                 fixed['item'][item] = market
                 facts.setdefault('wowhead_black_market_tagged', set()).add(item)
     unsourced = next((number for number, phase in enumerate(phases, 1) if phase.get('wowhead_no_source')), 0)
