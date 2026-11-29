@@ -169,6 +169,20 @@ class Targets(unittest.TestCase):
                                    'object_spawned': set()}, sources(), [{'key': 'now', 'name': 'Open now', 'opens': None}])
         self.assertEqual(built['wowhead']['now']['spell'], [2838, 2840])
 
+    def test_recipes_nothing_teaches(self):
+        # Spinefin Halibut 1247741: no trainer, recipe item or automatic learn on the realm; its spell page says what teaches it
+        unlearned = json.dumps([{'code': 'core', 'ok': True}, {'code': 'learn', 'ok': False, 'detail': {'en': 'No trainer and no recipe.'}}])
+        learned = json.dumps([{'code': 'core', 'ok': True}, {'code': 'learn', 'ok': True, 'detail': {'en': 'trainer'}}])
+        rows = [('recipe', 1247741, 'Spinefin Halibut', 'missing', 'now', unlearned),
+                ('recipe', 18242, 'Hot Smoked Bass', 'partial', 'now', learned),
+                ('recipe', 1250000, 'Later Dish', 'missing', 'first-raids', unlearned)]
+        out = gather.targets_from(rows, {}, {})
+        self.assertEqual(out['now']['spell'], {1247741: ['recipe:1247741']})
+        self.assertEqual(out['first-raids']['spell'], {})              # a closed phase's recipe waits for its phase
+        built = gather.build(out, {'quest': set(), 'npc_template': set(), 'npc_spawned': set(), 'object_template': set(),
+                                   'object_spawned': set()}, sources(), [{'key': 'now', 'name': 'Open now', 'opens': None}])
+        self.assertEqual(built['wowhead']['now']['spell'], [1247741])
+
     def test_spell_items_with_instance_lists(self):
         # a spell item read before the closed phases' instances: its spells did not replace Wowhead's lists (an
         # AttributeError 'str' object has no attribute 'items' ended every run's work list)

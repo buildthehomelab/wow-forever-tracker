@@ -330,6 +330,15 @@ def lacks_giver(checks):
     return any(isinstance(c, dict) and c.get('code') in GIVER_CHECKS and c.get('ok') is False for c in listed)
 
 
+def lacks_learn(checks):
+    """Whether a recipe's checks (the ft_entities text) say nothing teaches it (ft.rules: the 'learn' check failed)."""
+    try:
+        listed = json.loads(checks or '[]')
+    except ValueError:
+        return False
+    return any(isinstance(c, dict) and c.get('code') == 'learn' and c.get('ok') is False for c in listed)
+
+
 def targets_from(rows, map_areas, listed):
     """{phase key: {'quest', 'item', 'npc', 'object'}} from ft_entities rows (type, id, name_en, status, phase key,
     checks text) of what is not ok, and the creatures and objects Wowhead's lists place in a phase's instances
@@ -347,6 +356,9 @@ def targets_from(rows, map_areas, listed):
                     want['item'].setdefault(int(other), {'name': '', 'status': '', 'for': []})['for'].append(f'quest:{entry}')
         elif kind == 'item' and key != NOW:
             want['item'].setdefault(entry, {'for': []}).update({'name': name, 'status': status})
+        if kind == 'recipe' and key == NOW and lacks_learn(checks):
+            # an open recipe no trainer, recipe item or automatic learn teaches: its spell page names what teaches it
+            want['spell'].setdefault(entry, []).append(f'recipe:{entry}')
         if kind == 'item' and status != 'ok':
             for spells in CHECK_SPELL.findall(checks or ''):        # not `listed`: that is the argument read below
                 for spell in re.findall(r'\d+', spells):
@@ -369,9 +381,10 @@ def run(content, phase_list, folders=None, spell_summons=()):
     started = time.time()
     keys = {n: p['key'] for n, p in enumerate(phase_list, 1)}
     rows = []
-    # the open phase's items only when a spell nothing here casts makes them: their spell's page is wanted (CHECK_SPELL)
+    # the open phase's items only when a spell nothing here casts makes them: their spell's page is wanted (CHECK_SPELL);
+    # the open phase's recipes that nothing teaches, for their spell's page too
     for r in sqlio.query("SELECT type, id, name_en, status, phase, checks FROM ft_entities WHERE internal = 0 AND status <> 'ok' "
-                         "AND (phase > 0 OR type = 'quest' OR (type = 'item' AND checks LIKE '%cannot be learned (spell %'))", 'tracker'):
+                         "AND (phase > 0 OR type = 'quest' OR type = 'recipe' OR (type = 'item' AND checks LIKE '%cannot be learned (spell %'))", 'tracker'):
         rows.append((r['type'], int(r['id']), r['name_en'] or '', r['status'], keys.get(int(r['phase'] or 0), NOW), r['checks'] or ''))
     src = Sources()
     said = {}
