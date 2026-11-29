@@ -104,6 +104,13 @@ class Pack(unittest.TestCase):
         rows = classicdb_pack.read(DUMP.splitlines(keepends=True))['creature_template']
         self.assertEqual(rows[-1]['Name'], "It's a 'name', (with) brackets")
 
+    def test_resistances_from_cmangos_columns(self):
+        creatures = {11502: {'ResistanceHoly': 0, 'ResistanceFire': 0, 'ResistanceNature': 15, 'ResistanceFrost': 15,
+                             'ResistanceShadow': 15, 'ResistanceArcane': 15},
+                     299: {'ResistanceHoly': 0, 'ResistanceFire': 0, 'ResistanceNature': 0, 'ResistanceFrost': 0, 'ResistanceShadow': 0, 'ResistanceArcane': 0}}
+        self.assertEqual(classicdb_pack.resistances(creatures), ({'11502': [0, 0, 15, 15, 15, 15]}, [299]))
+        self.assertEqual(classicdb_pack.resistances({299: {'Name': 'Young Wolf'}}), ({}, []), 'no columns: nothing said')
+
     def test_the_file_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             source, target = os.path.join(folder, 'dump.sql.gz'), os.path.join(folder, 'out.cdbpack')

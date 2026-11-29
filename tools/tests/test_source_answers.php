@@ -47,6 +47,12 @@ $rows = source_answers_file_rows('eglink', 'abc', 'data/wowf/1.15.8/loot.json', 
 $one = array_values(array_filter($rows, fn($r) => $r['ref'] === 'data/wowf/1.15.8/loot.json#/sources/npc:42'))[0] ?? null;
 check($one && $one['kind'] === 'loot' && $one['id'] === 42 && $one['name'] === 'Creature 42' && $one['feed'] === 'file' && $one['version'] === 'abc', 'a record\'s row: the file\'s kind, the key\'s id, its name, the version');
 
+// a pack of the original game (tools/vmangos_pack.py, format 6): its resistances are one record each, whatever else it holds
+$pack = ['format' => 6, 'resistances' => ['11502' => [0, 0, 15, 15, 15, 15]], 'resists_nothing' => [299, 2836], 'trainers' => array_fill(0, 12000, [12939, 10843, 100000, 129, 240, 0])];
+$rows = array_column(source_answers_file_rows('vmangos', 'v', 'pack.json', json_encode($pack), 100), null, 'ref');
+check(($rows['pack.json#/resistances']['data'] ?? null) === $pack['resistances'] && ($rows['pack.json#/resists_nothing']['data'] ?? null) === [299, 2836]
+    && $rows['pack.json#/resistances']['kind'] === 'pack', 'a pack\'s resistances: a record of their own, kind pack');
+
 $lua = "-- Forever items\nQuestieDB.itemData = [[return {\n";
 for ($i = 1; $i <= 3000; $i++) $lua .= "[$i] = {'Item $i',{1,2},nil,{3},\"" . str_repeat('y', 60) . "\"},\n";
 $lua .= "}]]\nns.npcs = {\n  [5] = {\n    \"Old Man\",\n    {1, 2},\n  },\n  [6] = {\"Second\"},\n}\n";
