@@ -393,13 +393,16 @@ function source_tables(array $ev, string $label, array $gaps): array
     $drops = ['npc' => [], 'skin' => [], 'pick' => [], 'go' => [], 'item' => [], 'fish' => []];
     $wholeZones = [];
     foreach ($ev['fish_whole'] ?? [] as $row) $wholeZones[(int)(is_array($row) ? ($row[0] ?? 0) : $row)] = true;
-    foreach ($ev['drop'] ?? [] as [$kind, $id, $item, $chance]) {
+    $fewLoots = [];   // "kind:id:item" => true: the rate is provisional
+    foreach ($ev['drop'] ?? [] as $d) {
+        [$kind, $id, $item, $chance] = $d;
         // a source that may fill any item ('any_item': QuestieDB, which ranks after Wowhead alone) chose its items itself; a zone
         // the server catches nothing in takes its whole fishing table ('fish_whole')
         $whole = $kind === 'fish' && isset($wholeZones[(int)$id]);
         if ((empty($ev['any_item']) && !$whole && !isset($gaps['items'][(int)$item])) || !isset($drops[$kind])) continue;
         $old = $drops[$kind][(int)$id][(int)$item] ?? 0;
         $drops[$kind][(int)$id][(int)$item] = max($old, (float)$chance);   // a source seen in several builds: its best measure
+        if (($d[4] ?? '') === SOURCE_FEW_LOOTS) $fewLoots["$kind:" . (int)$id . ':' . (int)$item] = true;
     }
     [$entryOf, $known] = source_loot_entries(array_keys($drops['npc'] + $drops['skin'] + $drops['pick']), array_keys($drops['go']), array_keys($drops['item']));
     $entryOf['fish'] = array_combine(array_keys($drops['fish']), array_keys($drops['fish']));
@@ -429,7 +432,7 @@ function source_tables(array $ev, string $label, array $gaps): array
                 // an item Forever made a currency drops as the currency (SOURCE_ITEM_CURRENCIES)
                 $currency = SOURCE_ITEM_CURRENCIES[(int)$item] ?? 0;
                 $rows[$table][] = ['Entry' => $entry, 'ItemType' => $currency ? 2 : 0, 'Item' => $currency ?: $item, 'Chance' => round(min(100, max(0.01, $chance)), 2), 'QuestRequired' => $questOnly && !$currency ? 1 : 0,
-                    'LootMode' => 1, 'GroupId' => $whole ? 1 : 0, 'MinCount' => 1, 'MaxCount' => 1, 'Comment' => mb_substr($label, 0, 60)];
+                    'LootMode' => 1, 'GroupId' => $whole ? 1 : 0, 'MinCount' => 1, 'MaxCount' => 1, 'Comment' => mb_substr($label, 0, 60) . (isset($fewLoots["$kind:$id:$item"]) ? ' (' . SOURCE_FEW_LOOTS . ')' : '')];
             }
         }
     }
@@ -612,6 +615,9 @@ function source_extended_costs(): array
 // one ([sources] trust). A row no import brought (the core's own data, a hand fix) and a row of a more trusted source
 // are counted and left alone. Nothing is changed without the card being applied, and each change keeps its rollback.
 
+/** The mark of a drop counted in too few loots to be a rate (its fifth value): source_tables says so in the row's
+ *  Comment, and it never changes a row the server has (source_refresh_drops). */
+const SOURCE_FEW_LOOTS = 'few loots';
 /** How a source is named in a loot row's Comment or a ledger note. */
 const SOURCE_MARKS = ['client' => 'Forever client', 'sniff' => 'WowPacketParser', 'wowhead' => 'Wowhead', 'questie' => 'QuestieDB', 'norgannondb' => 'NorgannonDB', 'icyveins' => 'Icy Veins', 'wiki' => 'warcraft.wiki.gg', 'foreverchanges' => 'ForeverChanges', 'classicdb' => 'Classic database', 'vmangos' => 'VMaNGOS', 'eglink' => 'EG Link', 'foreverdb' => 'ForeverDB', 'atlasloot' => 'AtlasLoot', 'wowheadclassic' => 'Wowhead Classic', 'wowheadcomments' => 'Wowhead comments', 'scribe' => 'ForeverScribe'];
 /** The sources, most trusted first, when [sources] trust says nothing. The game client and Blizzard's CDN come before
@@ -713,7 +719,7 @@ function source_refresh_drops(array $ev): array
     $drops = array_fill_keys(SOURCE_REFRESH_KINDS, []);
     foreach ($ev['drop'] ?? [] as $d) {
         [$kind, $id, $item, $chance] = $d;
-        if (!empty($d[4]) || !isset($drops[$kind])) continue;   // an even share AtlasLoot guessed is no measure
+        if (!empty($d[4]) || !isset($drops[$kind])) continue;   // an even share AtlasLoot guessed, or too few loots (SOURCE_FEW_LOOTS), is no measure
         $drops[$kind][(int)$id][(int)$item] = max($drops[$kind][(int)$id][(int)$item] ?? 0, (float)$chance);
     }
     return $drops;

@@ -50,6 +50,20 @@ $seen = [800 => ['id' => 800, 'fetched' => 1000, 'status' => 'ok', 'tabs' => ['d
 check($evSeen['drop'] === [['npc', 1831, 800, 0.6329]], 'a sighting of an item nothing else gives, on ten loots or more; not one a vendor gives, not one that is no gap: ' . json_encode($evSeen['drop']));
 check($evSeen['left'] === ['wowhead_drop_few' => 2], 'the sighting on five loots and the one a vendor makes needless are left out: ' . json_encode($evSeen['left']));
 
+// a gap item counted in too few loots only: its source at a provisional rate, marked (Broken Tooth's Flayed Hide, 1 in 2)
+$one = fn(int $count, int $outof) => ['dropped-by' => $tab([['id' => 2850, 'count' => $count, 'outof' => $outof]])];
+$thin = [];
+foreach ([810 => [1, 4], 811 => [1, 1], 812 => [1, 2], 813 => [0, 5], 814 => [1, 4], 815 => [1, 2]] as $id => [$c, $o]) $thin[$id] = ['id' => $id, 'fetched' => 1000, 'status' => 'ok', 'tabs' => $one($c, $o)];
+$thin[814]['tabs']['sold-by'] = $tab([['id' => 3413, 'stock' => -1, 'cost' => [500]]]);
+[$evThin] = wowhead_pages_evidence($thin, [], array_fill_keys([810, 811, 812, 813, 814], true));
+check($evThin['drop'] === [['npc', 2850, 810, 25.0, SOURCE_FEW_LOOTS], ['npc', 2850, 811, 50.0, SOURCE_FEW_LOOTS], ['npc', 2850, 812, 50.0, SOURCE_FEW_LOOTS]],
+    'few loots: provisional and capped; not what never fell, not what a vendor gives, not what is no gap: ' . json_encode($evThin['drop']));
+check($evThin['left'] === ['wowhead_drop_few' => 2], 'the needless ones are counted: ' . json_encode($evThin['left']));
+check(array_filter(source_refresh_drops($evThin)) === [], 'a provisional rate never changes a row the server has');
+[$evBoth] = wowhead_pages_classic_evidence($evThin, $thin, array_fill_keys([810, 812], true), [['id' => 2850, 'fetched' => 1, 'status' => 'ok',
+    'tabs' => ['drops' => ['rows' => [['id' => 810, 'count' => 5, 'outof' => 100], ['id' => 812, 'count' => 1, 'outof' => 3]]]]]], []);
+check($evBoth['drop'] === [['npc', 2850, 810, 5.0]] && ($evBoth['left']['wowhead_drop_few'] ?? 0) === 1, 'Classic\'s count where Forever\'s is provisional; no provisional rate from Classic: ' . json_encode($evBoth['drop']));
+
 // ---- skinning, pick pocketing, containers, quest rewards and the other tabs
 $more = [
     1000 => ['id' => 1000, 'fetched' => 1000, 'status' => 'ok', 'tabs' => [
