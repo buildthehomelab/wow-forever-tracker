@@ -23,6 +23,8 @@ require_once FT_APP . '/wowheaddb.php';
 const WOWHEAD_PAGES_MIN_LOOTS = 10;    // a drop counts from this many looted corpses (or opened chests) ...
 const WOWHEAD_PAGES_MIN_DROPS = 2;     // ... in which the item fell at least twice: once is a sighting, not a rate,
                                        // used only for an item nothing else gives (wowhead_pages_evidence)
+const WOWHEAD_PAGES_FEW_CHANCE = 50;   // the most a drop counted in fewer loots than that is given (one drop in one
+                                       // loot is not 100 %): a provisional rate, marked SOURCE_FEW_LOOTS
 /** A page the tracker queues that the crawl's tab read longer ago than this (seconds) is read again: the tracker
  *  queues only pages it does not hold or holds and wants again, so a younger copy in the tab is one on its way to the
  *  tracker (the tab sends what it read every few seconds to minutes). */
@@ -314,6 +316,7 @@ function wowhead_pages_evidence(array $items, array $quests, array $gapItems = [
     // the drops, now that every page told how many creatures drop each item
     $given = [];
     $sighted = [];      // gap item => its drops seen once (kept only when nothing better gives it)
+    $few = [];          // gap item => its drops counted in too few loots (kept only when nothing at all gives it)
     $rated = [];        // items a counted drop or a money vendor gives
     foreach ($drops as [$kind, $id, $item, $count, $outof]) {
         $gap = isset($gapItems[$item]) || ($kind === 'fish' && isset($wholeZones[$id]));
@@ -327,6 +330,9 @@ function wowhead_pages_evidence(array $items, array $quests, array $gapItems = [
         if ($outof < WOWHEAD_PAGES_MIN_LOOTS || $count < WOWHEAD_PAGES_MIN_DROPS) {
             // a gap item seen dropping once on enough loots: kept aside, it is used when nothing better gives the item
             if ($gap && $outof >= WOWHEAD_PAGES_MIN_LOOTS && $count >= 1) $sighted[$item][] = [$kind, $id, $item, round(min(100, 100 * $count / $outof), 4)];
+            // counted in fewer loots than that: its source is known, its rate is not; provisional. Not a zone's fishing,
+            // whose few catches say nothing of the zone
+            elseif ($gap && $kind !== 'fish' && $count >= 1) $few[$item][] = [$kind, $id, $item, round(min(WOWHEAD_PAGES_FEW_CHANCE, 100 * $count / $outof), 4), SOURCE_FEW_LOOTS];
             elseif ($gap) $left['wowhead_drop_few']++;
             continue;
         }
@@ -347,6 +353,14 @@ function wowhead_pages_evidence(array $items, array $quests, array $gapItems = [
     // or vendor gives: players' one count is a better rate than no source at all (user decision 2026-11-18)
     foreach ($sighted as $item => $rows) {
         if (isset($rated[$item])) { $left['wowhead_drop_few'] += count($rows); continue; }
+        foreach ($rows as $row) $ev['drop'][] = $row;
+    }
+    // drops counted in too few loots, of an item neither those nor a quest gives: a source at a provisional rate is
+    // better than none (user decision 2026-12-02). The mark keeps the rate from changing a row the server has; once
+    // written it is measured again as every row an import brought (wowhead_pages_keep)
+    $rewarded = array_fill_keys(array_column($rewards, 1), true);
+    foreach ($few as $item => $rows) {
+        if (isset($rated[$item]) || isset($sighted[$item]) || isset($rewarded[$item])) { $left['wowhead_drop_few'] += count($rows); continue; }
         foreach ($rows as $row) $ev['drop'][] = $row;
     }
     foreach ($noSource as $item => $why) if (!isset($given[$item])) $left[$why]++;
@@ -495,9 +509,12 @@ function wowhead_pages_classic_evidence(array $forever, array $foreverItems, arr
     }
     [$ev, $newest] = wowhead_pages_evidence($classicItems, [], $gapItems, $npcs, $objects, $keep, $facts, $currencies);
     $counted = [];
-    foreach ($forever['drop'] ?? [] as $d) $counted["{$d[0]}:{$d[1]}:{$d[2]}"] = true;
+    // a provisional rate is no count: Classic's own takes its place
+    foreach ($forever['drop'] ?? [] as $d) if (($d[4] ?? '') !== SOURCE_FEW_LOOTS) $counted["{$d[0]}:{$d[1]}:{$d[2]}"] = true;
     $drops = []; $known = 0;
     foreach ($ev['drop'] as $d) {
+        // too few loots on Classic as well: no provisional rate from another game
+        if (($d[4] ?? '') === SOURCE_FEW_LOOTS) { $ev['left']['wowhead_drop_few'] = ($ev['left']['wowhead_drop_few'] ?? 0) + 1; continue; }
         if (isset($counted["{$d[0]}:{$d[1]}:{$d[2]}"])) { if (isset($gapItems[$d[2]])) $known++; continue; }
         $drops[] = $d;
     }

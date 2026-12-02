@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Wowhead's drops counted in too few loots are used when nothing else gives the item.** Broken Tooth's Flayed Hide
+  (1 drop in 2 loots) stayed without a source although Wowhead names its creature. Such a drop of a gap item is now
+  written at a provisional rate (drops over loots, 50% at most) with "(few loots)" in its Comment; it never changes a
+  row the server has, and is measured again once Wowhead counts 10 loots and two drops. See docs/WOWHEAD-PAGES.md.
+
 - **The crawl reads Wowhead's dungeon guides, words and all.** A guide page (`/forever/guide/<path>`) now keeps its
   text, its address and the guides it links to in `full` (record version 7), so its row of the answers table
   (`kind = 'guide'`, `ref` its path) holds what Wowhead's editors wrote of a dungeon: how it is reached, its bosses and

@@ -373,7 +373,7 @@ website runs.
 - **Loot**: into the creature's own loot table (`LootID` filled where it is 0) or the chest's (`Data1`); a chance of 0
   (unknown) is left out; an item the table already gives, references included, is left out. EG Link drops count from
   10 looked corpses; skinning, pick pocketing and quest-tied loot are left out.
-- **Wowhead's pages**: a drop counts from 10 loots of that creature or chest in which the item fell at least twice;
+- **Wowhead's pages**: a drop counts from 10 loots of that creature or chest in which the item fell at least twice; fewer loots give a gap item a provisional rate, only when nothing else gives it (WOWHEAD-PAGES.md);
   an item 15 or more creatures drop is a world drop and is left out; vendor stock paid with a currency or with items
   is left out; a quest's giver and ender are taken by id from the page's Quick Facts. It needs no second source: it
   is the most trusted one after the client. [WOWHEAD-PAGES.md](WOWHEAD-PAGES.md) has the details.
