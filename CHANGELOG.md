@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A long hotfix rebuild is no longer taken for a dead run.** When Blizzard's hotfix cache grows, the analysis's
+  first step (the hotfix windows) takes minutes and wrote nothing meanwhile (9 minutes on 2026-12-07, 280,888
+  records). The Forge takes a log silent for 10 minutes for a run that died: it showed the run stopped and let a second
+  one start beside it. The step now writes how far it is (`hotfix windows: table 12 of 140 (ItemSparse)`) at most once a
+  minute.
 - **QuestieDB follows its master branch, not its releases.** Its Forever fixes land on master days before a release
   tags them (8 commits waited on 2026-12-07, today's quest fixes among them). The Questie import, `world pin questie` and
   the locator now take the newest commit of master; `[questie] commit` / `FT_QUESTIE_COMMIT` still pins one. The
