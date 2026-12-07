@@ -1734,13 +1734,17 @@ function wowhead_pages_get(string $kind, array $ids, ?array $dirs = null): array
 function wowhead_crawler_cache_file(): string { return FT_ROOT . '/data/wowhead-crawler.js'; }
 
 /** The kept crawler and whether it is due to be made again: [code, due]; code '' when none is kept. */
-function wowhead_crawler_cache(?string $file = null, ?int $now = null, ?int $minutes = null): array
+function wowhead_crawler_cache(?string $file = null, ?int $now = null, ?int $minutes = null, ?string $source = null): array
 {
     $file ??= wowhead_crawler_cache_file();
     $minutes ??= max(1, (int)config('wowhead', 'crawler_minutes', 15));
+    $source ??= FT_ROOT . '/tools/wowhead-pages/crawler.js';
     clearstatcache(true, $file);
     $code = is_file($file) ? (string)@file_get_contents($file) : '';
     if ($code === '') return ['', true];
+    // one kept before the crawler's code changed (a new version deployed: data/ outlives the image) is not sent: the
+    // extension would crawl a day with the old reader, the new one only reaching it at its next hourly reload
+    if (is_file($source) && (int)@filemtime($file) < (int)@filemtime($source)) return ['', true];
     return [$code, ($now ?? time()) - (int)@filemtime($file) >= $minutes * 60];
 }
 
