@@ -19,6 +19,20 @@ $classKinds = ['hp_regen' => t('No health out of combat', 'Pas de vie hors comba
     'ranged_ap' => t('No ranged attack power', 'Pas de puissance d’attaque à distance'), 'stat' => t('A stat at 0', 'Une caractéristique à 0')];
 $classList = $classes && $haveClasses ? rows('SELECT * FROM ft_class_checks ORDER BY race, class, level_from LIMIT 2000') : [];
 $classCount = $haveClasses ? (int)value('SELECT COUNT(*) FROM ft_class_checks') : 0;
+// where quests stand among others, against their Wowhead pages, and quests nobody can start (ft.questchain): their own tab
+$chains = ($_GET['issue'] ?? '') === 'chains';
+$haveChains = table_exists('ft_quest_chain_checks');
+$chainKinds = ['prev' => t('Waits for another quest', 'Attend une autre quête'), 'prev_missing' => t('Waits for nothing', 'N’attend rien'),
+    'prev_extra' => t('Waits; Wowhead names none', 'Attend ; Wowhead n’en nomme aucune'), 'prev_item_started' => t('Waits for an item-started quest', 'Attend une quête lancée par un objet'),
+    'next' => t('Next quest differs', 'Quête suivante différente'), 'exclusive' => t('Exclusive group differs', 'Groupe exclusif différent'),
+    'breadcrumb' => t('Breadcrumb differs', 'Fil d’Ariane différent'), 'no_starter' => t('Nobody starts it', 'Personne ne la donne'),
+    'starter_not_spawned' => t('Starter stands nowhere', 'Donneur placé nulle part'), 'start_item_no_source' => t('Start item drops nowhere', 'Objet de départ introuvable'),
+    'start_item_rare' => t('Start item is a rare drop', 'Objet de départ rare')];
+$chainKind = isset($chainKinds[$_GET['kind'] ?? '']) ? (string)$_GET['kind'] : '';
+$chainList = $chains && $haveChains ? rows('SELECT * FROM ft_quest_chain_checks' . ($chainKind ? ' WHERE FIND_IN_SET(?, issues)' : '') . ' ORDER BY quest LIMIT 3000', $chainKind ? [$chainKind] : []) : [];
+$chainCount = $haveChains ? (int)value('SELECT COUNT(*) FROM ft_quest_chain_checks') : 0;
+$chainCounts = [];
+if ($chains && $haveChains) foreach ($chainKinds as $kind => $_) $chainCounts[$kind] = (int)value('SELECT COUNT(*) FROM ft_quest_chain_checks WHERE FIND_IN_SET(?, issues)', [$kind]);
 /** "19991,19992x5" as [[item, count], …]. */
 $pairs = fn(?string $list) => array_map(fn($part) => [(int)$part, (int)(explode('x', $part)[1] ?? 1)], array_filter(explode(',', (string)$list), 'strlen'));
 $itemNames = [];
@@ -54,9 +68,38 @@ page_start(t('Checks', 'Contrôles'), 'admin');
   <a class="<?= $issue === $kind ? 'is-active' : '' ?>" href="<?= e(url('admin/checks', ['issue' => $kind])) ?>"><?= e($label) ?><em><?= number($counts[$kind]) ?></em></a>
   <?php endforeach; ?>
   <a class="<?= $rewards ? 'is-active' : '' ?>" href="<?= e(url('admin/checks', ['issue' => 'rewards'])) ?>"><?= e(t('Quest rewards', 'Récompenses de quête')) ?><em><?= number($questCount) ?></em></a>
+  <a class="<?= $chains ? 'is-active' : '' ?>" href="<?= e(url('admin/checks', ['issue' => 'chains'])) ?>"><?= e(t('Quest chains', 'Chaînes de quêtes')) ?><em><?= number($chainCount) ?></em></a>
   <a class="<?= $classes ? 'is-active' : '' ?>" href="<?= e(url('admin/checks', ['issue' => 'classes'])) ?>"><?= e(t('Class stats', 'Caractéristiques des classes')) ?><em><?= number($classCount) ?></em></a>
 </nav>
-<?php if ($classes): ?>
+<?php if ($chains): ?>
+<?php if (!$haveChains): ?><div class="empty-state is-inline"><div class="empty-icon"><i class="fas fa-hourglass-half"></i></div><p><?= e(t('No check yet: run the analysis.', 'Pas encore de contrôle : lancez l’analyse.')) ?></p></div><?php else: ?>
+<div class="alert"><i class="fas fa-link"></i><div><?= e(t('Where each quest stands among others on your server (quest_template_addon: PrevQuestID, NextQuestID, ExclusiveGroup, BreadcrumbForQuestId) against its Wowhead page (its series, "Requires", "Requires Any", "Disables", breadcrumb), read by the crawler since its record v8; and the quests nobody can start: no creature, object or item starts them, their starters stand nowhere, or their start item drops nowhere or almost never. A quest whose page was read before v8 is only checked for its starter. The one quest Wowhead requires and the one it is a breadcrumb for are on the Wowhead import card (Import Wowhead pages); the rest is for a person to look at.', 'La place de chaque quête parmi les autres sur votre serveur (quest_template_addon : PrevQuestID, NextQuestID, ExclusiveGroup, BreadcrumbForQuestId) face à sa page Wowhead (sa série, « Requires », « Requires Any », « Disables », fil d’Ariane), lue par le crawler depuis son enregistrement v8 ; et les quêtes que personne ne peut lancer : aucune créature, aucun objet ne les donne, leurs donneurs ne sont placés nulle part, ou leur objet de départ ne tombe nulle part ou presque jamais. Une quête dont la page a été lue avant la v8 n’est contrôlée que pour son donneur. La seule quête que Wowhead exige et celle dont elle est le fil d’Ariane sont sur la carte d’import Wowhead ; le reste est à regarder par une personne.')) ?></div></div>
+<nav class="tabs is-small">
+  <a class="<?= $chainKind === '' ? 'is-active' : '' ?>" href="<?= e(url('admin/checks', ['issue' => 'chains'])) ?>"><?= e(t('All', 'Tout')) ?><em><?= number($chainCount) ?></em></a>
+  <?php foreach ($chainKinds as $kind => $label): if (!($chainCounts[$kind] ?? 0)) continue; ?>
+  <a class="<?= $chainKind === $kind ? 'is-active' : '' ?>" href="<?= e(url('admin/checks', ['issue' => 'chains', 'kind' => $kind])) ?>"><?= e($label) ?><em><?= number($chainCounts[$kind]) ?></em></a>
+  <?php endforeach; ?>
+</nav>
+<?php if (!$chainList): ?><div class="empty-state is-inline"><div class="empty-icon"><i class="fas fa-check"></i></div><p><?= e(t('Every quest stands where Wowhead says, and someone starts each one.', 'Chaque quête est là où Wowhead la place, et quelqu’un donne chacune.')) ?></p></div><?php else: ?>
+<div class="table-scroll">
+<table class="table is-forge">
+  <thead><tr><th><?= e(t('Quest', 'Quête')) ?></th><th><?= e(t('Server', 'Serveur')) ?></th><th>Wowhead</th><th><?= e(t('Finding', 'Constat')) ?></th></tr></thead>
+  <tbody>
+  <?php foreach ($chainList as $x): $quest = (int)$x['quest']; ?>
+    <tr>
+      <td><a class="link" href="<?= e(entry_url('quest', $quest)) ?>"><strong><?= e($x['name'] !== '' ? $x['name'] : '#' . $quest) ?></strong></a> <small class="muted">#<?= $quest ?></small> <a class="link small" href="https://www.wowhead.com/forever/quest=<?= $quest ?>" target="_blank" rel="noopener">Wowhead</a></td>
+      <td><small><?= e(sprintf('Prev %d · Next %d · Group %d · Breadcrumb %d', (int)$x['prev'], (int)$x['next'], (int)$x['exclusive_group'], (int)$x['breadcrumb'])) ?><?php if ($x['start_items'] !== ''): ?><br><?= e(t('start item', 'objet de départ')) ?> <?= e($x['start_items']) ?><?php if ($x['item_chance'] !== null): ?> (<?= e(number((float)$x['item_chance'], 2)) ?> %)<?php endif; ?><?php endif; ?></small></td>
+      <td><small><?php if ($x['wh_requires'] === null): ?><span class="muted"><?= e(t('page not read with its chain', 'page pas lue avec sa chaîne')) ?></span><?php else: ?><?= e(sprintf('Requires %s · Series %d → this → %d · Disables %s · Breadcrumb %s', $x['wh_requires'] ?: '—', (int)$x['wh_series_prev'], (int)$x['wh_series_next'], $x['wh_disables'] ?: '—', $x['wh_breadcrumb'] ?: '—')) ?><?php endif; ?></small></td>
+      <td class="finding"><?php foreach (explode(',', (string)$x['issues']) as $kind): ?><span class="tag is-plain"><?= e($chainKinds[$kind] ?? $kind) ?></span> <?php endforeach; ?>
+        <?php if ($x['fix_prev'] !== null || $x['fix_breadcrumb'] !== null): ?><span class="tag is-gold"><?= e(t('on the Wowhead card', 'sur la carte Wowhead')) ?></span><?php endif; ?>
+        <br><small class="check-note"><?= e((string)$x['note']) ?></small></td>
+    </tr>
+  <?php endforeach; ?>
+  </tbody>
+</table>
+</div>
+<?php endif; endif; ?>
+<?php elseif ($classes): ?>
 <?php if (!$haveClasses): ?><div class="empty-state is-inline"><div class="empty-icon"><i class="fas fa-hourglass-half"></i></div><p><?= e(t('No check yet: run the analysis.', 'Pas encore de contrôle : lancez l’analyse.')) ?></p></div><?php else: ?>
 <div class="alert"><i class="fas fa-person-running"></i><div><?= e(t('Every race and class players can make, level 1 to 60, naked: its base stats (player_classlevelstats plus player_racestats) through the core’s Classic formulas for health out of combat, mana regeneration and attack power. The formulas are fitted to the vanilla races, so a race whose offsets fall outside them can get nothing without any table being wrong (a level 4 High Order Skyborne warrior regained no health). "Little" is under half of what the lowest vanilla race of the class gets. A report: the fix is in the core or the stat tables. The formulas here are copies of the core’s (tools/ft/classstats.py): keep them in step.', 'Chaque race et classe que les joueurs peuvent créer, du niveau 1 à 60, sans équipement : ses caractéristiques de base (player_classlevelstats plus player_racestats) passées dans les formules Classic du core pour la vie hors combat, la régénération de mana et la puissance d’attaque. Les formules sont ajustées aux races d’origine : une race dont les modificateurs en sortent peut n’en tirer rien sans qu’aucune table soit fausse (un guerrier Skyborne de l’Ordre supérieur niveau 4 ne regagnait aucune vie). « Peu » : moins de la moitié de ce que reçoit la race d’origine la plus faible de la classe. Un rapport : la correction se fait dans le core ou les tables de caractéristiques. Les formules sont des copies de celles du core (tools/ft/classstats.py) : à garder alignées.')) ?></div></div>
 <?php if (!$classList): ?><div class="empty-state is-inline"><div class="empty-icon"><i class="fas fa-check"></i></div><p><?= e(t('Every race and class gets something from every formula at every level.', 'Chaque race et classe tire quelque chose de chaque formule à chaque niveau.')) ?></p></div><?php else: ?>

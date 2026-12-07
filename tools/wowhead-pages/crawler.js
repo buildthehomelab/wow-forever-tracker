@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 7;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text)
+  const VERSION = 8;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text; 8: a quest's chain)
   const SKIPPED = Symbol('expression');
   // tabs that hold what users wrote or uploaded, never game data
   const NOT_DATA = new Set(['comment', 'screenshot', 'video', 'commentpreview', 'replypreview', 'guide', 'forumpost', 'topic', 'user']);
@@ -312,6 +312,87 @@
     return ids.length ? ids : null;
   }
 
+  /** The HTML of the page's infobox (<table class="infobox">, the box of the Quick Facts and what follows them), its
+   *  inner tables included, or null. */
+  function infoboxHtml(html) {
+    const open = /<table\b[^>]*\bclass="[^"]*\binfobox\b[^"]*"[^>]*>/i.exec(html);
+    if (!open) return null;
+    const tag = /<(\/?)table\b[^>]*>/gi;
+    tag.lastIndex = open.index + open[0].length;
+    let depth = 1;
+    for (let m; (m = tag.exec(html));) { depth += m[1] ? -1 : 1; if (!depth) return html.slice(open.index, m.index + m[0].length); }
+    return html.slice(open.index, open.index + 60000);
+  }
+
+  /** The steps of a series table in HTML (<table class="series">, a row a step, the page's own quest in bold): the
+   *  quest each row links to, 0 for the bold one. */
+  function seriesRows(fragment) {
+    const open = /<table\b[^>]*\bclass="[^"]*\bseries\b[^"]*"[^>]*>/i.exec(fragment);
+    if (!open) return [];
+    const end = fragment.indexOf('</table>', open.index);
+    const out = [];
+    for (const row of fragment.slice(open.index + open[0].length, end < 0 ? undefined : end).split(/<tr\b/i).slice(1)) {
+      const link = /quest=(\d+)/.exec(row);
+      if (link) out.push(Number(link[1]));
+      else if (/<b\b/i.test(row)) out.push(0);
+    }
+    return out;
+  }
+
+  /** A heading as a key: lower case, words joined by '-' ("Requires Any" → requires-any). */
+  const headingKey = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+  /**
+   * Where a quest stands among others, as its page's infobox says it below the Quick Facts: {key: {title, quests}}, a
+   * part for each heading that links quests ("Series", "Requires", "Requires Any", "Disables", "Opens Quests", ...:
+   * Wowhead's own words, key headingKey of them). The series keeps its order, 0 for the page's own quest. A series
+   * written as markup ([table class=series], questSeries) counts when the box has none, and a Quick Facts line that
+   * names a breadcrumb gives 'breadcrumb'. {} when the page says nothing of it.
+   */
+  function questChain(html) {
+    const out = {};
+    const box = infoboxHtml(html);
+    if (box) {
+      // a heading of the box; the numbers of a series' rows (<th>1.</th>) are no headings
+      const heads = [...box.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gi)].map(m => ({ at: m.index, end: m.index + m[0].length, title: htmlText(m[1]) }))
+        .filter(h => h.title && !/^\d+\.?$/.test(h.title));
+      heads.forEach((h, i) => {
+        const key = headingKey(h.title);
+        if (!key || key === 'quick-facts' || out[key]) return;
+        const part = box.slice(h.end, i + 1 < heads.length ? heads[i + 1].at : box.length);
+        const quests = /\bclass="[^"]*\bseries\b/i.test(part) ? seriesRows(part) : [...new Set([...part.matchAll(/quest=(\d+)/g)].map(m => Number(m[1])))];
+        if (quests.length) out[key === 'series' || /\bclass="[^"]*\bseries\b/i.test(part) ? 'series' : key] = { title: h.title.slice(0, 80), quests: quests.slice(0, 60) };
+      });
+    }
+    if (!out.series) {
+      const rows = seriesRows(html);
+      const series = rows.length ? rows : questSeries(html);
+      if (series) out.series = { title: 'Series', quests: series.slice(0, 60) };
+    }
+    // Quick Facts lines that link quests: under a label of their own ("Requires:" then its list), or labelled on the
+    // line ("Breadcrumb for: [url=/quest=5]"): 'quick-' and the label's key
+    let label = '';
+    for (const line of quickFactsText(html)) {
+      const words = line.replace(/\[[^\]]*\]/g, '').trim();
+      const quests = [...new Set([...line.matchAll(/quest=(\d+)/g)].map(m => Number(m[1])))];
+      if (!quests.length) { label = /:\s*$/.test(words) ? words : ''; continue; }
+      const own = /^([^:]{2,60}):/.exec(words);
+      const title = (own ? own[1] : label.replace(/:\s*$/, '')) || words;
+      const key = headingKey(title).slice(0, 34);
+      if (key && !out['quick-' + key]) out['quick-' + key] = { title: title.slice(0, 80), quests: quests.slice(0, 60) };
+      else if (key) out['quick-' + key].quests = [...new Set(out['quick-' + key].quests.concat(quests))].slice(0, 60);
+      if (/breadcrumb/i.test(title) && !out.breadcrumb) out.breadcrumb = { title: title.slice(0, 80), quests };
+    }
+    return out;
+  }
+
+  /** questChain as numbers only, for the record: {key: [quest...]}. */
+  function chainNumbers(chain) {
+    const out = {};
+    for (const [key, part] of Object.entries(chain)) out[key] = part.quests;
+    return out;
+  }
+
   // ------------------------------------------------------------------ the whole page (pure)
   //
   // Everything a database page says, for the tracker's answers table: the same reading as above with the text kept.
@@ -514,7 +595,12 @@
     const map = mapper(html);
     if (map) record.map = map;
     if (kind === 'npc' || kind === 'object') { const model = models(html); if (model.length) record.model = model; }
-    if (kind === 'quest') { const series = questSeries(html); if (series) record.series = series; }
+    if (kind === 'quest') {
+      // the series, and since record v8 every part of the infobox that links quests (prerequisites, exclusive ones)
+      const chain = questChain(html);
+      if (chain.series) record.series = chain.series.quests;
+      if (Object.keys(chain).length) record.chain = chainNumbers(chain);
+    }
     const said = commentLinks(html);
     if (said.length) record.comments = said;
     if (kind === 'npc') {
@@ -523,6 +609,7 @@
       if (gains.length) record.reputation = gains;
     }
     record.full = whole(html);
+    if (kind === 'quest') { const chain = questChain(html); if (Object.keys(chain).length) record.full.chain = chain; }
     return record;
   }
 
@@ -933,7 +1020,7 @@
     return { p, wait };
   }
 
-  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, extract, extractList, extractGuide, extractGuideIndex, guideMarkup, markupText, guideBodyHtml, guideLinks, guideWhole, GUIDE_PATH, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
+  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, questChain, seriesRows, infoboxHtml, extract, extractList, extractGuide, extractGuideIndex, guideMarkup, markupText, guideBodyHtml, guideLinks, guideWhole, GUIDE_PATH, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------------ the crawl (browser only)

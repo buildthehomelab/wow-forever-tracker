@@ -1,0 +1,84 @@
+"""python -m unittest discover -s tools/tests"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+
+from ft import questchain  # noqa: E402
+
+ISSUES, FIX_PREV, FIX_CRUMB = 2, 14, 15
+
+
+def run(quests, addon=None, pages=None, starters=None, item_starts=None, item_sources=None, visible=None):
+    rows, counts = questchain.compare(set(quests), addon or {}, pages or {}, starters if starters is not None else {q: True for q in quests},
+                                      item_starts or {}, item_sources or {}, {}, visible)
+    return {r[0]: r for r in rows}, counts
+
+
+class WowheadChain(unittest.TestCase):
+    def test_the_headings_as_sets(self):
+        wh = questchain.wowhead_chain(20, {'series': [10, 0, 30], 'requires-any': [5, 6], 'requires': [7], 'disables': [8],
+                                           'quick-breadcrumb-for': [9], 'opens-quests': [11]})
+        self.assertEqual((wh['prev'], wh['next']), (10, 30))
+        self.assertEqual((wh['requires'], wh['any'], wh['disables'], wh['breadcrumb'], wh['opens']), ({7}, {5, 6}, {8}, {9}, {11}))
+
+    def test_first_and_last_of_a_series(self):
+        self.assertEqual(questchain.wowhead_chain(10, {'series': [0, 30]})['prev'], 0)
+        self.assertEqual(questchain.wowhead_chain(30, {'series': [10, 0]})['next'], 0)
+
+
+class Compare(unittest.TestCase):
+    def test_a_gate_wowhead_does_not_name(self):
+        # Saving Marshal Ryan: the server waits for a quest only a rare item starts; Wowhead requires another
+        rows, counts = run([94885, 94887, 94880], addon={94887: (94885, 0, 0, 0), 94885: (0, 0, 0, 0)},
+                           pages={94887: {'requires': [94880]}}, starters={94887: True, 94880: True},
+                           item_starts={94885: [266427]}, item_sources={266427: 1.0})
+        row = rows[94887]
+        self.assertEqual(row[ISSUES], 'prev,prev_item_started')
+        self.assertEqual(row[FIX_PREV], 94880)
+        self.assertEqual(rows[94885][ISSUES], 'start_item_rare')
+        self.assertEqual(counts['prev'], 1)
+
+    def test_the_same_gate_is_no_finding(self):
+        rows, _ = run([1, 2], addon={2: (1, 0, 0, 0)}, pages={2: {'series': [1, 0]}})
+        self.assertNotIn(2, rows)
+        rows, _ = run([1, 2], addon={2: (-1, 0, 0, 0)}, pages={2: {'requires': [1]}})   # below 0: in the log, the same quest
+        self.assertNotIn(2, rows)
+
+    def test_a_missing_gate_and_a_gate_wowhead_has_not(self):
+        rows, _ = run([1, 2, 3], addon={2: (0, 0, 0, 0), 3: (1, 0, 0, 0)}, pages={2: {'requires': [1]}, 3: {}})
+        self.assertEqual((rows[2][ISSUES], rows[2][FIX_PREV]), ('prev_missing', 1))
+        self.assertEqual((rows[3][ISSUES], rows[3][FIX_PREV]), ('prev_extra', None))   # nothing plain enough to write
+
+    def test_no_fix_without_an_addon_row_or_with_a_choice(self):
+        rows, _ = run([1, 2, 3], pages={2: {'requires': [1]}})
+        self.assertIsNone(rows[2][FIX_PREV])
+        rows, _ = run([1, 2, 3, 4], addon={4: (0, 0, 0, 0)}, pages={4: {'requires-any': [1, 2]}})
+        self.assertIsNone(rows[4][FIX_PREV])
+
+    def test_a_page_read_before_the_chain_says_nothing(self):
+        rows, _ = run([1, 2], addon={2: (1, 0, 0, 0)})
+        self.assertNotIn(2, rows)
+
+    def test_next_exclusive_and_breadcrumb(self):
+        rows, _ = run([1, 2, 3, 4, 5], addon={1: (0, 3, 7, 0), 4: (0, 0, 7, 0), 5: (0, 0, 0, 0)},
+                      pages={1: {'series': [0, 2], 'disables': [4, 5]}, 3: {}, 5: {'quick-breadcrumb-for': [2]}})
+        self.assertEqual(rows[1][ISSUES], 'next,exclusive')
+        self.assertEqual((rows[5][ISSUES], rows[5][FIX_CRUMB]), ('breadcrumb', 2))
+        # the quest NextQuestID names says this one comes before it: no finding
+        rows, _ = run([1, 3], addon={1: (0, 3, 0, 0)}, pages={1: {}, 3: {'requires': [1]}})
+        self.assertNotIn(1, rows)
+
+    def test_who_starts_it(self):
+        rows, _ = run([1, 2, 3, 4], starters={2: False}, item_starts={3: [30], 4: [40]}, item_sources={40: 100.0}, visible={1, 2, 3, 4})
+        self.assertEqual(rows[1][ISSUES], 'no_starter')
+        self.assertEqual(rows[2][ISSUES], 'starter_not_spawned')
+        self.assertEqual(rows[3][ISSUES], 'start_item_no_source')
+        self.assertNotIn(4, rows)
+        rows, _ = run([1], starters={}, visible=set())   # a quest Wowhead has no page of: hidden, no finding
+        self.assertNotIn(1, rows)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -768,6 +768,8 @@ const SOURCE_QUEST_REFRESH = [
     'quest_template' => ['ID', '/^(Reward(Item|Amount|ChoiceItemID|ChoiceItemQuantity|FactionID|FactionValue|FactionOverride|CurrencyID|CurrencyQty)\d|RewardSpell|RewardXPDifficulty|RewardXPMultiplier|LogTitle|LogDescription|QuestDescription|AreaDescription|QuestCompletionLog)$/'],
     'quest_objectives' => ['ID', '/^(Amount|Description)$/'],
     'quest_classic_level' => ['ID', '/^MinLevel$/'],
+    // the quest chain check (tools/tracker.py quest_chain_checks): the one quest Wowhead requires, the one it is a breadcrumb for
+    'quest_template_addon' => ['ID', '/^(PrevQuestID|BreadcrumbForQuestId)$/'],
 ];
 
 /**
