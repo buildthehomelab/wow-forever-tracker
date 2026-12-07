@@ -560,7 +560,8 @@ const WOWHEAD_PAGES_COMMENTS_WHOLE_V = 5;   // ... and their words (full.comment
 const WOWHEAD_PAGES_CHAIN_V = 8;
 // ... and a series step of two quests side by side read right: a page read before kept the other quest for the step,
 // and its series lacks the page's own quest (wowhead_pages_series_again)
-const WOWHEAD_PAGES_SERIES_V = 9;   // ... and a quest's chain (series, prerequisites, exclusive quests): what quest pages are read again for
+// ... and every quest of such a step (record 'series-steps'), for the quests whose chain the check finds wrong
+const WOWHEAD_PAGES_SERIES_V = 10;   // ... and a quest's chain (series, prerequisites, exclusive quests): what quest pages are read again for
 
 /**
  * The comments' links of Forever's pages (crawler v4, record 'comments': [[rating, [[role, kind, id]...]]...]) as
@@ -869,7 +870,8 @@ function wowhead_pages_card(string $source, array $ev, string $date, string $fil
  * Each quest page's chain (crawler v8, record 'chain': {heading key: [quest...]}) as rows [quest, other quest, how]:
  * how is 'requires', 'any' (one of them), 'in_log' (Requires In Progress), 'disables' (exclusive), 'breadcrumb' (this
  * quest leads to it), 'opens' (Unlocks), or
- * 'prev' / 'next' (the steps around it in its series). Kept as the snapshot's 'quest_chain' facts (ft_source_facts).
+ * 'prev' / 'next' (the steps around it in its series: every quest of them, 'series-steps' since record v10). Kept as the
+ * snapshot's 'quest_chain' facts (ft_source_facts).
  */
 function wowhead_pages_chain_facts(iterable $quests): array
 {
@@ -878,9 +880,22 @@ function wowhead_pages_chain_facts(iterable $quests): array
         $quest = (int)($page['id'] ?? 0);
         $chain = $page['chain'] ?? null;
         if ($quest <= 0 || !is_array($chain)) continue;
+        // a step of two or more quests side by side: every quest of the steps around this one (record v10)
+        $steps = [];
+        foreach (is_array($chain['series-steps'] ?? null) ? $chain['series-steps'] : [] as $step) {
+            if (is_array($step)) $steps[] = array_map(fn($q) => (int)$q === 0 ? $quest : (int)$q, array_values(array_filter($step, 'is_int')));
+        }
+        $at = null;
+        foreach ($steps as $i => $step) if (in_array($quest, $step, true)) { $at = $i; break; }
+        if ($at !== null) {
+            foreach ($at > 0 ? $steps[$at - 1] : [] as $other) if ($other > 0 && $other !== $quest) $out[] = [$quest, $other, 'prev'];
+            foreach ($steps[$at + 1] ?? [] as $other) if ($other > 0 && $other !== $quest) $out[] = [$quest, $other, 'next'];
+        }
         foreach ($chain as $key => $ids) {
+            if ($key === 'series-steps') continue;
             $ids = array_values(array_map('intval', array_filter((array)$ids, 'is_int')));
             if ($key === 'series') {
+                if ($at !== null) continue;
                 $steps = array_map(fn($q) => $q === 0 ? $quest : $q, $ids);
                 $at = array_search($quest, $steps, true);
                 if ($at === false) continue;
@@ -1486,13 +1501,18 @@ function wowhead_pages_new_quests(): array
     return array_map(fn($r) => (int)$r['id'], rows("SELECT id FROM ft_entities WHERE type = 'quest' AND is_new = 1 AND internal = 0 ORDER BY id"));
 }
 
-/** The quest pages read before record v9 whose series lacks the page's own quest: a step of two quests side by side
- *  kept the other one. Read again (WOWHEAD_PAGES_SERIES_V) so the series has this quest where it stands. */
+/** The quest pages with a series read before record v10 that a step of two quests side by side may have misled: those
+ *  whose series lacks the page's own quest (before v9 the step kept the other one), and those of the quests the chain
+ *  check finds a gate or a next quest wrong for (ft_quest_chain_checks): their series' steps are read again
+ *  (WOWHEAD_PAGES_SERIES_V) with every quest of each. */
 function wowhead_pages_series_again(): array
 {
     if (!table_exists('ft_source_answers')) return [];
+    $flagged = table_exists('ft_quest_chain_checks')
+        ? " OR id IN (SELECT quest FROM ft_quest_chain_checks WHERE issues REGEXP '(^|,)(prev|prev_extra|prev_missing|next)(,|$)')" : '';
     return array_map(fn($r) => (int)$r['id'], rows("SELECT id FROM ft_source_answers WHERE source = 'wowhead' AND feed = 'page' AND kind = 'quest'"
-        . " AND version < ? AND JSON_EXTRACT(data, '$.chain.series') IS NOT NULL AND NOT JSON_CONTAINS(JSON_EXTRACT(data, '$.chain.series'), '0') ORDER BY id",
+        . " AND version < ? AND JSON_EXTRACT(data, '$.chain.series') IS NOT NULL"
+        . " AND (NOT JSON_CONTAINS(JSON_EXTRACT(data, '$.chain.series'), '0')$flagged) ORDER BY id",
         [WOWHEAD_PAGES_SERIES_V]));
 }
 

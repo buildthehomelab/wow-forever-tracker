@@ -712,7 +712,11 @@ def quest_chain_checks(content):
         log('quest chain check: no Wowhead pages or no quest_template_addon, skipped')
         return
     num = lambda v: int(float(v)) if v not in (None, '', 'NULL') else 0
-    names = {num(r['ID']): r['LogTitle'] or '' for r in sqlio.query('SELECT ID, LogTitle FROM quest_template')}
+    names, players = {}, {}
+    for r in sqlio.query('SELECT t.ID, t.LogTitle, t.AllowableRaces, a.AllowableClasses FROM quest_template t LEFT JOIN quest_template_addon a ON a.ID = t.ID'):
+        names[num(r['ID'])] = r['LogTitle'] or ''
+        # who may take it: a series step's quest only another character takes says nothing of this one (ft.questchain)
+        players[num(r['ID'])] = (num(r['AllowableRaces']), num(r['AllowableClasses']))
     addon = {num(r['ID']): (num(r['PrevQuestID']), num(r['NextQuestID']), num(r['ExclusiveGroup']), num(r['BreadcrumbForQuestId']))
              for r in sqlio.query('SELECT ID, PrevQuestID, NextQuestID, ExclusiveGroup, BreadcrumbForQuestId FROM quest_template_addon')}
     starters = {}
@@ -760,7 +764,7 @@ def quest_chain_checks(content):
             except ValueError:
                 chain = {}
             pages[quest] = chain if isinstance(chain, dict) else {}
-    found, counts = questchain.compare(set(names), addon, pages, starters, item_starts, item_sources, names, visible & set(names))
+    found, counts = questchain.compare(set(names), addon, pages, starters, item_starts, item_sources, names, visible & set(names), players)
     e = sqlio.escape
     path = os.path.join(DATA, 'quest-chain-checks.sql')
     with open(path, 'w', encoding='utf-8') as f:

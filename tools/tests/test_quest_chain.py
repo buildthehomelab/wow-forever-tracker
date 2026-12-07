@@ -10,9 +10,9 @@ from ft import questchain  # noqa: E402
 ISSUES, FIX_PREV, FIX_CRUMB = 2, 14, 15
 
 
-def run(quests, addon=None, pages=None, starters=None, item_starts=None, item_sources=None, visible=None):
+def run(quests, addon=None, pages=None, starters=None, item_starts=None, item_sources=None, visible=None, players=None):
     rows, counts = questchain.compare(set(quests), addon or {}, pages or {}, starters if starters is not None else {q: True for q in quests},
-                                      item_starts or {}, item_sources or {}, {}, visible)
+                                      item_starts or {}, item_sources or {}, {}, visible, players)
     return {r[0]: r for r in rows}, counts
 
 
@@ -26,6 +26,32 @@ class WowheadChain(unittest.TestCase):
     def test_first_and_last_of_a_series(self):
         self.assertEqual(questchain.wowhead_chain(10, {'series': [0, 30]})['prev'], 0)
         self.assertEqual(questchain.wowhead_chain(30, {'series': [10, 0]})['next'], 0)
+
+
+class SeriesSteps(unittest.TestCase):
+    def test_every_quest_of_the_steps_around_it(self):
+        wh = questchain.wowhead_chain(20, {'series': [10, 0, 30], 'series-steps': [[10, 11], [0, 21], [30]]})
+        self.assertEqual((wh['prev_all'], wh['beside'], wh['next_all']), ({10, 11}, {21}, {30}))
+        wh = questchain.wowhead_chain(20, {'series': [10, 0, 30]})   # read before record v10: one quest a step
+        self.assertEqual((wh['prev_all'], wh['beside'], wh['next_all']), ({10}, set(), {30}))
+
+    def test_any_quest_of_the_step_before_and_beside_is_no_finding(self):
+        pages = {2: {'series': [1, 0, 3], 'series-steps': [[1, 5], [0, 4], [3]]}}
+        rows, _ = run([1, 2, 3, 4, 5], addon={2: (5, 0, 0, 0)}, pages=pages)
+        self.assertNotIn(2, rows)
+        rows, _ = run([1, 2, 3, 4, 5], addon={2: (4, 4, 0, 0)}, pages=pages)   # beside it: Wowhead gives no order
+        self.assertNotIn(2, rows)
+
+    def test_another_characters_quest_in_the_series_says_nothing(self):
+        # Moonglade for the new races: Wowhead's series has the Tauren druid's quest before it
+        players = {5926: (32, 1024), 94911: (1 << 33, 1024), 94913: (1 << 33, 1024), 5930: (32, 1024)}
+        rows, _ = run([5926, 94911, 94913, 5930], addon={94913: (94911, 0, 0, 0)}, pages={94913: {'series': [5926, 0, 5930]}}, players=players)
+        self.assertNotIn(94913, rows)
+        rows, _ = run([5926, 94911, 94913, 5930], addon={94913: (0, 0, 0, 0)}, pages={94913: {'series': [5926, 0, 5930]}}, players=players)
+        self.assertNotIn(94913, rows)   # no prev_missing either
+        # all races (0 or every bit) share with anyone
+        rows, _ = run([1, 2, 9], addon={2: (9, 0, 0, 0)}, pages={2: {'series': [1, 0]}}, players={1: (0, 0), 2: ((1 << 64) - 1, 4), 9: (0, 0)})
+        self.assertEqual(rows[2][ISSUES], 'prev')
 
 
 class Compare(unittest.TestCase):

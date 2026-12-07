@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The quest chain check reads every quest of a series step, and only this character's.** A series step can hold two
+  or more quests side by side, often the same quest for other races or classes; the crawler (record version 10) keeps
+  all of them as `series-steps`, and the check takes any quest of the step before as a right gate and a quest beside it
+  as no order at all. A step's quest that another race or class takes (the Tauren druid's before the new races'
+  Moonglade) no longer counts as Wowhead's gate. The flagged quests' pages are read again.
 - **QuestieDB is read again.** Since 2026-12-07 every analysis ended Failed at "later: QuestieDB not read": Questie's
   `foreverQuestFixes.lua` now picks a quest's next quest by the player's class, `({["DRUID"] = 84171, ...})[playerClass]`,
   in `LoadDynamic`. The Lua reader now reads a table indexed where it is written: a literal index gives the entry, an

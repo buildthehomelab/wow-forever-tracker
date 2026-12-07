@@ -18,6 +18,10 @@ check($facts === [[94887, 94885, 'prev'], [94887, 94890, 'next'], [94887, 94880,
 check(wowhead_pages_chain_facts([['id' => 1, 'chain' => ['requires-in-progress' => [2], 'unlocks' => [3], 'unlocks-on-accept' => [4], 'storyline' => [5]]]])
     === [[1, 2, 'in_log'], [1, 3, 'opens'], [1, 4, 'opens']], 'In Progress is a quest in the log, Unlocks what it opens, Storyline not its chain');
 check(wowhead_pages_chain_facts([['id' => 1, 'chain' => ['series' => [2, 3]]], ['id' => 2]]) === [], 'a series without the page\'s own quest, a page without a chain: nothing');
+$steps = wowhead_pages_clean(['chain' => ['series' => [10, 0, 30], 'series-steps' => [[10, 11], [0, 21], [30]]]] + $record);
+check(($steps['chain']['series-steps'] ?? null) === [[10, 11], [0, 21], [30]], 'the cache keeps every quest of each series step (record v10)');
+check(wowhead_pages_chain_facts([['id' => 20] + $steps]) === [[20, 10, 'prev'], [20, 11, 'prev'], [20, 30, 'next']],
+    'a series step of two quests side by side: both are the quests before it');
 $snapshot = snapshot_facts(['quest_chain' => $facts]);
 check(isset($snapshot['quest_chain|-|94887|94880']) && count($snapshot) === 7, 'the snapshot keeps them as facts of their own');
 

@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 9;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text; 8: a quest's chain; 9: a series step of two quests side by side)
+  const VERSION = 10;                // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text; 8: a quest's chain; 9: a series step of two quests side by side; 10: every quest of such a step)
   const SKIPPED = Symbol('expression');
   // tabs that hold what users wrote or uploaded, never game data
   const NOT_DATA = new Set(['comment', 'screenshot', 'video', 'commentpreview', 'replypreview', 'guide', 'forumpost', 'topic', 'user']);
@@ -340,6 +340,22 @@
     return out;
   }
 
+  /** Every quest of each step of a series table in HTML, a step a list (0 for the page's own quest, first in its
+   *  step): [[97246], [0, 97220], [97222]]. null when no step holds more than one quest (the series says it all). */
+  function seriesSteps(fragment) {
+    const open = /<table\b[^>]*\bclass="[^"]*\bseries\b[^"]*"[^>]*>/i.exec(fragment);
+    if (!open) return null;
+    const end = fragment.indexOf('</table>', open.index);
+    const out = [];
+    for (const row of fragment.slice(open.index + open[0].length, end < 0 ? undefined : end).split(/<tr\b/i).slice(1)) {
+      // the page's own quest, in bold, links nowhere: only the other quests of its step are links
+      const own = /<b\b/i.test(row) ? [0] : [];
+      const links = [...new Set([...row.matchAll(/quest=(\d+)/g)].map(m => Number(m[1])))];
+      if (own.length || links.length) out.push(own.concat(links).slice(0, 8));
+    }
+    return out.some(step => step.length > 1) ? out.slice(0, 60) : null;
+  }
+
   /** A heading as a key: lower case, words joined by '-' ("Requires Any" → requires-any). */
   const headingKey = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
@@ -361,14 +377,20 @@
         const key = headingKey(h.title);
         if (!key || key === 'quick-facts' || out[key]) return;
         const part = box.slice(h.end, i + 1 < heads.length ? heads[i + 1].at : box.length);
-        const quests = /\bclass="[^"]*\bseries\b/i.test(part) ? seriesRows(part) : [...new Set([...part.matchAll(/quest=(\d+)/g)].map(m => Number(m[1])))];
-        if (quests.length) out[key === 'series' || /\bclass="[^"]*\bseries\b/i.test(part) ? 'series' : key] = { title: h.title.slice(0, 80), quests: quests.slice(0, 60) };
+        const isSeries = /\bclass="[^"]*\bseries\b/i.test(part);
+        const quests = isSeries ? seriesRows(part) : [...new Set([...part.matchAll(/quest=(\d+)/g)].map(m => Number(m[1])))];
+        if (quests.length) out[key === 'series' || isSeries ? 'series' : key] = { title: h.title.slice(0, 80), quests: quests.slice(0, 60) };
+        // a step of two or more quests side by side: all of them, as 'series-steps' (the series keeps one a step)
+        const steps = isSeries && quests.length && !out['series-steps'] ? seriesSteps(part) : null;
+        if (steps) out['series-steps'] = { title: 'Series steps', quests: steps };
       });
     }
     if (!out.series) {
       const rows = seriesRows(html);
       const series = rows.length ? rows : questSeries(html);
       if (series) out.series = { title: 'Series', quests: series.slice(0, 60) };
+      const steps = rows.length ? seriesSteps(html) : null;
+      if (steps) out['series-steps'] = { title: 'Series steps', quests: steps };
     }
     // Quick Facts lines that link quests: under a label of their own ("Requires:" then its list), or labelled on the
     // line ("Breadcrumb for: [url=/quest=5]"): 'quick-' and the label's key
@@ -1021,7 +1043,7 @@
     return { p, wait };
   }
 
-  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, questChain, seriesRows, infoboxHtml, extract, extractList, extractGuide, extractGuideIndex, guideMarkup, markupText, guideBodyHtml, guideLinks, guideWhole, GUIDE_PATH, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
+  const api = { commentLinks, commentsWhole, whole, pageText, htmlText, reputation, STANDINGS, quickFactsText, gathered, listviewsWhole, metaTag, FULL_MAX, namedBy, models, TIERS, defaultTier, tierOf, insertAt, headAfterWanted, namedTier, retier, sortQueue, VERSION, PACE, LISTS, readLiteral, facts, listviews, quickFacts, pageInfo, mapper, questSeries, questChain, seriesRows, seriesSteps, infoboxHtml, extract, extractList, extractGuide, extractGuideIndex, guideMarkup, markupText, guideBodyHtml, guideLinks, guideWhole, GUIDE_PATH, idCriterion, rangeQuery, parseQuery, splitList, detailsOf, richEnough, parseKey, keyOf, pacer, classify, paced };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // ------------------------------------------------------------------ the crawl (browser only)
