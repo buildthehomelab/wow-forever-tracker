@@ -745,6 +745,21 @@ class Lua(unittest.TestCase):
         self.assertEqual(luadata.parse_value('{ r = raceIDs.ALL_HORDE - raceIDs.UNDEAD, n = 5 - 1, m = 1 - -2 }'),
                          {'r': 'raceIDs.ALL_HORDE-raceIDs.UNDEAD', 'n': 4, 'm': 3})
 
+    def test_a_table_indexed_where_it_is_written(self):
+        from ft import luadata
+        # QuestieDB's Forever fixes (LoadDynamic, 2026-12): a quest's next quest picked by the player's class
+        found = luadata.tables('function M:LoadDynamic()\n    local playerClass = UnitClassBase("player")\n    local horde = {\n'
+                               '        [8978] = { -- Return to Mokvar\n            [questKeys.nextQuestInChain] = ({\n'
+                               '                ["DRUID"] = 84171,\n                ["MAGE"] = 84173,\n            })[playerClass],\n        },\n'
+                               '    }\n    return horde\nend\n')
+        self.assertNotIn('_skipped', found)
+        self.assertEqual(found, {'M:LoadDynamic/horde': {'8978': {'nextQuestInChain': {'DRUID': 84171, 'MAGE': 84173}}}})
+        # a literal index picks the entry; one that is not there is nil
+        self.assertEqual(luadata.parse_value('{ a = ({ DRUID = 1, MAGE = 2 })["MAGE"], b = ({ 7, 8 })[2], c = ({ 7 })[5] }'), {'a': 2, 'b': 8, 'c': None})
+        self.assertEqual(luadata.parse_value('{ a = ({ x = { y = 3 } })["x"]["y"] }'), {'a': 3})
+        with self.assertRaises(ValueError):
+            luadata.parse_value('{ a = (5)[1] }')
+
     def test_tables_of_a_file(self):
         from ft import luadata
         found = luadata.tables('X.data = [[return {\n[1] = {"a",nil,3},\n}]]\nlocal y = { 1, 2 }\nfunction M:Load()\n  return { [7] = { [k.a] = 1 } }\nend\n')

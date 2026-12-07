@@ -7,6 +7,10 @@
   all of them as `series-steps`, and the check takes any quest of the step before as a right gate and a quest beside it
   as no order at all. A step's quest that another race or class takes (the Tauren druid's before the new races'
   Moonglade) no longer counts as Wowhead's gate. The flagged quests' pages are read again.
+- **QuestieDB is read again.** Since 2026-12-07 every analysis ended Failed at "later: QuestieDB not read": Questie's
+  `foreverQuestFixes.lua` now picks a quest's next quest by the player's class, `({["DRUID"] = 84171, ...})[playerClass]`,
+  in `LoadDynamic`. The Lua reader now reads a table indexed where it is written: a literal index gives the entry, an
+  index the addon only knows when it runs (a name) gives every choice, the whole table.
 - **A series step of two quests side by side keeps the page's own quest.** 93 of 797 quest pages with a series lacked
   their own quest: Wowhead puts parallel quests in one step, and the crawler kept the first link of it. The crawler
   (record version 9) keeps the page's own quest for its step, and those pages are read again.

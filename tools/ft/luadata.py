@@ -2,7 +2,8 @@
 
 Only literals: tables, strings, numbers, true/false/nil. A key written as an expression, `[questKeys.name]`, becomes its
 last name part ("name"). A name used as a value stays a name ("zoneIDs.ELWYNN_FOREST"; `a + b` of two names is
-"a+b", `a - b` is "a-b"): nothing is looked up. Tables whose keys are 1..n in order come back as lists, others as dicts with str keys
+"a+b", `a - b` is "a-b"): nothing is looked up. A table indexed where it is written, `({DRUID = 1})[playerClass]`,
+is the entry when the index is a literal and the whole table (every choice) when the index is a name. Tables whose keys are 1..n in order come back as lists, others as dicts with str keys
 (JSON keeps keys as strings anyway). A table that holds code (a function, a condition) is not read at all.
 """
 import re
@@ -96,6 +97,19 @@ class _Parser:
             self.take("(")
             inner = self.value()
             self.take(")")
+            while self.peek()[1] == "[":             # ({DRUID = 1, MAGE = 2})[playerClass]: one entry of a table
+                self.take("[")
+                index_is_name = self.peek()[0] == "name"
+                index = self.value()
+                self.take("]")
+                if index_is_name and isinstance(index, str):    # picked when the addon runs: the choices, all of them
+                    continue
+                if not isinstance(inner, (dict, list)):
+                    raise ValueError(f"indexes something that is not a table ({index!r})")
+                if isinstance(inner, list):
+                    inner = inner[index - 1] if isinstance(index, int) and 0 < index <= len(inner) else None
+                else:
+                    inner = inner.get(str(index))
             return inner
         if text == "{":
             return self.table()
