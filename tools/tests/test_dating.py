@@ -64,6 +64,17 @@ class Dating(unittest.TestCase):
         found = dating.windows(self.chain, blob, log=lambda *_: None)
         self.assertEqual(found, {0: 2, 1: 'base', 2: 'newest', 3: 'base', 4: 2, 5: 'base'})
 
+    def test_a_long_rebuild_says_how_far_it_is(self):
+        self.build(1, '2026-10-01', {1: ['Sword', 1, 1.5]})
+        self.build(2, '2026-10-10', {1: ['Sword', 5, 1.5]})
+        blob = cache(2, [(7, ITEM, 1, 1, item('Sword', 5))])
+        said, ticks = [], iter(range(0, 1000, 60))
+        dating.windows(self.chain, blob, log=said.append, every=60, clock=lambda: next(ticks))
+        self.assertEqual(said[0], 'hotfix windows: table 1 of 1 (Item)')   # a minute passed before the table: one line
+        quiet = []
+        dating.windows(self.chain, blob, log=quiet.append)                       # a quick rebuild: the summary alone
+        self.assertEqual(len(quiet), 1)
+
     def test_a_row_changed_back_and_forth_counts_from_its_last_change(self):
         self.build(1, '2026-10-01', {1: ['Sword', 5, 1.5]})
         self.build(2, '2026-10-10', {1: ['Sword', 1, 1.5]})

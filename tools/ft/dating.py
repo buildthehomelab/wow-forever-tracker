@@ -30,6 +30,7 @@ import datetime
 import hashlib
 import json
 import os
+import time
 
 from . import db2, hotfixes
 
@@ -49,12 +50,15 @@ def _sha(path):
         return hashlib.sha256(handle.read()).hexdigest()
 
 
-def windows(chain, blob, log=print):
+def windows(chain, blob, log=print, every=60, clock=time.monotonic):
     """{entry index: window} for the entries of a cache: 'base' (in every build's cache), a build number (the build whose
     window the hotfix came in: the build before the first one that carries it) or 'newest' (no build carries it yet).
 
     chain: the stored builds, oldest first ({'build', 'dir'}; the original game left out). blob: the cache. Entries of
-    tables no stored build has, the keys (push -1) and the records that are neither valid nor removed are 'base'."""
+    tables no stored build has, the keys (push -1) and the records that are neither valid nor removed are 'base'.
+
+    A new cache takes minutes: a line at most every `every` seconds says how far it is, so that the website, which takes
+    a log silent for 10 minutes for a run that died (app/forge.php), neither shows it stopped nor lets a second run start."""
     _build, records = hotfixes.parse(blob)
     wanted = {}                     # table hash -> [entry index]
     for index, record in enumerate(records):
@@ -71,7 +75,11 @@ def windows(chain, blob, log=print):
                 names[db2.Table(path, name).table_hash] = name
             except (KeyError, ValueError, OSError):
                 continue
-    for table_hash, indexes in wanted.items():
+    said = clock()
+    for done, (table_hash, indexes) in enumerate(wanted.items()):
+        if clock() - said >= every:
+            said = clock()
+            log(f'hotfix windows: table {done + 1} of {len(wanted)} ({names.get(table_hash, "?")})')
         name = names.get(table_hash)
         if name is None:
             continue
