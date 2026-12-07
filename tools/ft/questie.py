@@ -7,7 +7,7 @@ that zone's map like Wowhead's points. Two parts of it say where something stand
 The generated part is built from Wowhead's pages and adds nothing beside Wowhead; the converted Classic base says
 where things stood in Classic. Neither is read here.
 
-The files are those of the pinned QuestieDB (`tracker.py world pin questie`: the commit of its newest release),
+The files are those of the pinned QuestieDB (`tracker.py world pin questie`: the newest commit of its master branch),
 downloaded once into data/questie/<commit>.
 """
 import os
@@ -25,14 +25,14 @@ ZONES = 'src/corrections/enum/zones.lua'
 
 def pinned_folder(fetch=True, log=lambda message: None, resolve=layers.resolve):
     """The folder of the pinned QuestieDB, its files downloaded when `fetch`. Without a pin (the container never runs
-    `world pin`) the commit of QuestieDB's newest release, looked up when `fetch`; else the newest folder already
+    `world pin`) the newest commit of QuestieDB's master branch, looked up when `fetch`; else the newest folder already
     downloaded. None when there is none."""
     pin = (layers.read_lock(LOCK).get('sources', {}).get('questie') or {}).get('version')
     if not pin and fetch:
         try:
             pin = (resolve(layers.load().source('questie')['pin']) or {}).get('version')
         except (OSError, LookupError, ValueError, KeyError) as error:
-            log(f'locator: QuestieDB\'s newest release cannot be read ({error})')
+            log(f'locator: QuestieDB\'s newest commit cannot be read ({error})')
     if not pin:
         kept = os.path.join(DATA, 'questie')
         folders = [f for f in os.listdir(kept) if re.fullmatch(r'[0-9a-f]{40}', f)] if os.path.isdir(kept) else []

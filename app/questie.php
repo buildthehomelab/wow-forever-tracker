@@ -7,7 +7,8 @@
 // creature or chest the server has that does not give the item yet, not only for items nobody can get.
 // And who gives and takes each quest (questKeys startedBy / finishedBy, creatures and objects) for the quests the server
 // has no giver or ender for: its reviewed delta, its fixes and what its players recorded on live (foreverQuestTraces). Read from the
-// commit of QuestieDB's newest release, downloaded once into data/questie/<commit>/:
+// newest commit of QuestieDB's master branch (its fixes land there days before a release), downloaded once into
+// data/questie/<commit>/:
 //
 //   data/Forever/foreverItemDB.lua                             its Forever item database (Classic's, moved to
 //                                                               Forever's maps and corrected since)
@@ -24,6 +25,8 @@
 require_once FT_APP . '/sources.php';
 
 const QUESTIE_REPO = 'Questie/QuestieDB';
+/** The branch followed: master, not the releases (a release comes days after the fixes it holds). */
+const QUESTIE_BRANCH = 'master';
 const QUESTIE_BASE = 'data/Forever/foreverItemDB.lua';
 /** The correction files, in the order Questie applies them. */
 const QUESTIE_CORRECTIONS = ['src/corrections/Forever/generated/foreverBaseItem.lua', 'src/corrections/Forever/foreverItemFixes.lua',
@@ -34,18 +37,15 @@ const QUESTIE_KINDS = ['npcDrops' => 'npc', 'objectDrops' => 'go'];
 const QUESTIE_QUEST_FILES = ['src/corrections/Forever/generated/foreverBaseQuest.lua', 'src/corrections/Forever/foreverQuestFixes.lua',
     'src/corrections/Forever/traces/foreverQuestTraces.lua'];
 
-/** [commit, tag, error]: [questie] commit when set, else the commit QuestieDB's newest release was tagged on. */
-function questie_release(): array
+/** [commit, tag, error]: [questie] commit when set, else the newest commit of QuestieDB's master branch (tag: ''). */
+function questie_newest(): array
 {
     $c = trim((string)config('questie', 'commit', ''));
     if (preg_match('/^[0-9a-f]{40}$/', $c)) return [$c, '', ''];
-    [$status, $body] = source_http('https://api.github.com/repos/' . QUESTIE_REPO . '/releases/latest', 30);
-    $tag = (string)(json_decode($body, true)['tag_name'] ?? '');
-    if ($status !== 200 || !preg_match('/^[\w.\-+]+$/', $tag)) return ['', '', sprintf(t('QuestieDB\'s newest release cannot be read (HTTP %d).', 'La dernière version de QuestieDB est illisible (HTTP %d).'), $status)];
-    [$status, $body] = source_http('https://api.github.com/repos/' . QUESTIE_REPO . '/commits/' . rawurlencode($tag), 30);
+    [$status, $body] = source_http('https://api.github.com/repos/' . QUESTIE_REPO . '/commits/' . QUESTIE_BRANCH, 30);
     $sha = (string)(json_decode($body, true)['sha'] ?? '');
-    if ($status !== 200 || !preg_match('/^[0-9a-f]{40}$/', $sha)) return ['', $tag, sprintf(t('QuestieDB %s: its commit cannot be read (HTTP %d).', 'QuestieDB %s : son commit est illisible (HTTP %d).'), $tag, $status)];
-    return [$sha, $tag, ''];
+    if ($status !== 200 || !preg_match('/^[0-9a-f]{40}$/', $sha)) return ['', '', sprintf(t('QuestieDB\'s newest commit cannot be read (HTTP %d).', 'Le dernier commit de QuestieDB est illisible (HTTP %d).'), $status)];
+    return [$sha, '', ''];
 }
 
 /** Whether a downloaded file came whole: the item database ends its table, a correction file its function. */
@@ -208,14 +208,14 @@ function questie_server_chances(array $items): array
     return $out;
 }
 
-/** Imports QuestieDB's newest release as an import card (see the top of this file). $ifNew (the container's check):
- *  nothing when that release was imported last, unless every source was asked again since; exit 3 (retry) while an
+/** Imports QuestieDB's newest master commit as an import card (see the top of this file). $ifNew (the container's check):
+ *  nothing when that commit was imported last, unless every source was asked again since; exit 3 (retry) while an
  *  analysis runs. */
 function questie_import(bool $ifNew = false): array
 {
     if ($e = source_check()) return $e;
     if ($ifNew && analysis_status()['running']) return ['ok' => true, 'retry' => true, 'id' => 0, 'counts' => [], 'ignored' => [], 'message' => t('An analysis is running: QuestieDB is checked next time.', 'Une analyse est en cours : QuestieDB sera vérifié la prochaine fois.')];
-    [$commit, $tag, $error] = questie_release();
+    [$commit, $tag, $error] = questie_newest();
     if ($error !== '') return ['ok' => false, 'message' => $error];
     $mark = FT_ROOT . '/data/questie/imported';
     if ($ifNew && trim((string)@file_get_contents($mark)) === $commit && (int)@filemtime($mark) >= source_refresh_epoch()) {

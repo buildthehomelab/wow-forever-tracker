@@ -193,10 +193,14 @@ class Pins(unittest.TestCase):
         # the core's own files and Karrz's releases are one line: no second witness beside each other
         self.assertEqual(registry.witnesses(['core', 'karrz']), 1)
 
-    def test_questiedb_is_pinned_by_the_commit_of_its_newest_release(self):
-        answers = {'https://api.github.com/repos/Questie/QuestieDB/releases/latest': {'tag_name': 'v1.1.2', 'published_at': '2026-11-16T10:02:35Z', 'assets': []},
-                   'https://api.github.com/repos/Questie/QuestieDB/commits/v1.1.2': {'sha': 'e' * 40}}
+    def test_questiedb_is_pinned_by_the_newest_commit_of_its_master_branch(self):
+        answers = {'https://api.github.com/repos/Questie/QuestieDB/commits/master': {'sha': 'e' * 40, 'commit': {'committer': {'date': '2026-12-07T13:10:55Z'}}}}
         self.assertEqual(layers.resolve(layers.load().source('questie')['pin'], answers.__getitem__, self.digest),
+                         {'version': 'e' * 40, 'date': '2026-12-07T13:10:55Z'})
+        # the release pin stays for a source read file by file that follows its releases
+        answers = {'https://api.github.com/repos/x/y/releases/latest': {'tag_name': 'v1.1.2', 'published_at': '2026-11-16T10:02:35Z', 'assets': []},
+                   'https://api.github.com/repos/x/y/commits/v1.1.2': {'sha': 'e' * 40}}
+        self.assertEqual(layers.resolve({'type': 'github-latest-release', 'repo': 'x/y', 'commit': True}, answers.__getitem__, self.digest),
                          {'version': 'e' * 40, 'tag': 'v1.1.2', 'date': '2026-11-16T10:02:35Z'})
         with self.assertRaisesRegex(LookupError, 'no commit for the tag'):
             layers.resolve({'type': 'github-latest-release', 'repo': 'x/y', 'commit': True},
