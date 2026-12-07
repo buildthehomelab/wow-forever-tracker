@@ -362,6 +362,32 @@ crawl tab, `await WHC.prioritize(['guide:<path>'], 'wanted')` does the same for 
     -- the guides the index names
     SELECT JSON_EXTRACT(data, '$.guides') FROM ft_source_answers WHERE source = 'wowhead' AND kind = 'guides' AND ref = 'dungeons';
 
+## A quest's chain
+
+Since record version 8 a quest page keeps where the quest stands among others, as the infobox beside its Quick Facts
+shows it: its series (`<table class="series">`, a row a step, the page's own quest in bold), and every other heading of
+the box that links quests, under its own words as a key ("Requires" → `requires`, "Requires Any" → `requires-any`,
+"Disables" → `disables`, ...). A Quick Facts line that links quests counts too, as `quick-` and its label
+("Breadcrumb for:" → `quick-breadcrumb-for`). The record holds them as numbers, `chain: {key: [quest...]}` (the series
+with 0 for the page's own quest); the whole page in the answers table holds them with their headings
+(`whole.chain: {key: {title, quests}}`). The Wowhead import keeps them as the snapshot's `quest_chain` facts
+(`ft_source_facts`: entity the quest, target the other quest, `extra` `[quest, other, how]`, how one of `requires`,
+`any`, `disables`, `breadcrumb`, `opens`, `prev`, `next`).
+
+**Read again.** Every quest Forever added that players see (`ft_entities`: new, not internal) is queued, tier `gap`,
+until its page is held from record v8 or later; then again when due (`[wowhead] refresh_days`). So are the gap quests.
+
+**The check.** The analysis compares the chain with `quest_template_addon` (tools/ft/questchain.py, tools/tracker.py
+`quest_chain_checks`) and writes `ft_quest_chain_checks`, shown on The Forge › Checks › Quest chains: a quest that
+waits for another quest than Wowhead's (`prev`), for none Wowhead names (`prev_extra`), for nothing where Wowhead
+requires one (`prev_missing`), for a quest only an item starts (`prev_item_started`); a NextQuestID, exclusive group or
+breadcrumb that differs; and the quests nobody can start: no creature, object or item starts them (`no_starter`, among
+the quests Wowhead has a page of), their starters stand nowhere (`starter_not_spawned`), their start item drops
+nowhere and no vendor or quest gives it (`start_item_no_source`), or drops at under 2% at best (`start_item_rare`).
+Where Wowhead requires exactly one quest, or names the one quest a breadcrumb leads to, and the quest has a
+`quest_template_addon` row, the Wowhead import card sets `PrevQuestID` / `BreadcrumbForQuestId` to it; the rest is a
+report. A page read before v8 is checked for its starter only.
+
 ## The pace
 
 Wowhead does not publish its limit. Asking too much gets the address refused for about eight minutes (HTTP 405).

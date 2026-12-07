@@ -556,7 +556,8 @@ function wowhead_pages_classic_import(): array
 const WOWHEAD_COMMENT_KINDS = [1 => 'npc', 2 => 'object', 3 => 'item', 4 => 'quest'];   // crawler.js COMMENT_KINDS
 const WOWHEAD_COMMENT_START = 1, WOWHEAD_COMMENT_END = 2, WOWHEAD_COMMENT_DROP = 3, WOWHEAD_COMMENT_SELL = 4;   // COMMENT_ROLES
 const WOWHEAD_PAGES_COMMENTS_V = 4;   // the crawler's record version that keeps the comments' links
-const WOWHEAD_PAGES_COMMENTS_WHOLE_V = 5;   // ... and their words (full.comments): what the gap quests' pages are read again for
+const WOWHEAD_PAGES_COMMENTS_WHOLE_V = 5;   // ... and their words (full.comments)
+const WOWHEAD_PAGES_CHAIN_V = 8;   // ... and a quest's chain (series, prerequisites, exclusive quests): what quest pages are read again for
 
 /**
  * The comments' links of Forever's pages (crawler v4, record 'comments': [[rating, [[role, kind, id]...]]...]) as
@@ -851,13 +852,64 @@ function wowhead_comments_import(): array
 
 /** The card of Wowhead's (or Wowhead Classic's) evidence: what the server lacks, and the drops it has measured again.
  *  Also made from the database (snapshot_card). */
-function wowhead_pages_card(string $source, array $ev, string $date, string $file, array $gaps): array
+function wowhead_pages_card(string $source, array $ev, string $date, string $file, array $gaps, array $more = []): array
 {
     $label = SOURCES[$source][0] . ' ' . $date;
-    // a quest's reward slots are filled (source_tables), drop chances measured again set (source_refresh)
+    // a quest's reward slots are filled (source_tables), drop chances measured again set (source_refresh); $more: other
+    // "set" operations of the same pages (the quest chain's, wowhead_quest_chain_changes)
     [$tables, $left, $rewards] = source_tables($ev, $label, $gaps);
     [$changes, $moved] = source_refresh($ev, $source);
-    return source_card($source, $label, $source . '@' . $file, $tables, $left + $moved, array_merge($rewards, $changes));
+    return source_card($source, $label, $source . '@' . $file, $tables, $left + $moved, array_merge($rewards, $changes, $more));
+}
+
+/**
+ * Each quest page's chain (crawler v8, record 'chain': {heading key: [quest...]}) as rows [quest, other quest, how]:
+ * how is 'requires', 'any' (one of them), 'disables' (exclusive), 'breadcrumb' (this quest leads to it), 'opens', or
+ * 'prev' / 'next' (the steps around it in its series). Kept as the snapshot's 'quest_chain' facts (ft_source_facts).
+ */
+function wowhead_pages_chain_facts(iterable $quests): array
+{
+    $out = [];
+    foreach ($quests as $page) {
+        $quest = (int)($page['id'] ?? 0);
+        $chain = $page['chain'] ?? null;
+        if ($quest <= 0 || !is_array($chain)) continue;
+        foreach ($chain as $key => $ids) {
+            $ids = array_values(array_map('intval', array_filter((array)$ids, 'is_int')));
+            if ($key === 'series') {
+                $steps = array_map(fn($q) => $q === 0 ? $quest : $q, $ids);
+                $at = array_search($quest, $steps, true);
+                if ($at === false) continue;
+                if ($at > 0) $out[] = [$quest, $steps[$at - 1], 'prev'];
+                if (isset($steps[$at + 1])) $out[] = [$quest, $steps[$at + 1], 'next'];
+                continue;
+            }
+            $words = str_replace('quick-', '', (string)$key);
+            $how = str_contains($words, 'breadcrumb') ? 'breadcrumb'
+                : (preg_match('/requires|prerequisite|previous/', $words) ? (preg_match('/any|one/', $words) ? 'any' : 'requires')
+                : (preg_match('/disables|exclusive|closes/', $words) ? 'disables' : (preg_match('/opens|enables|leads/', $words) ? 'opens' : null)));
+            if ($how === null) continue;
+            foreach ($ids as $other) if ($other > 0 && $other !== $quest) $out[] = [$quest, $other, $how];
+        }
+    }
+    return $out;
+}
+
+/**
+ * The quest chain check's fixes as "set" operations (tools/tracker.py quest_chain_checks, ft_quest_chain_checks): a
+ * quest's PrevQuestID where its Wowhead page requires exactly one quest and the server waits for another (or none),
+ * its BreadcrumbForQuestId where the page names the one quest it leads to. Only quests with a quest_template_addon row
+ * are named there; the rest of the findings are a report (The Forge › Checks). Checked as a quest refresh is.
+ */
+function wowhead_quest_chain_changes(): array
+{
+    if (!table_exists('ft_quest_chain_checks')) return [];
+    $ops = [];
+    foreach (['PrevQuestID' => 'fix_prev', 'BreadcrumbForQuestId' => 'fix_breadcrumb'] as $column => $fix) {
+        $rows = array_map(fn($r) => [(int)$r['quest'], (int)$r[$fix]], rows("SELECT quest, $fix FROM ft_quest_chain_checks WHERE $fix IS NOT NULL ORDER BY quest"));
+        if ($rows) $ops[] = ['table' => 'quest_template_addon', 'columns' => ['ID', $column], 'match' => ['ID'], 'set' => $column, 'rows' => $rows];
+    }
+    return source_quest_changes(['changes' => $ops]);
 }
 
 /** The zones the server has a fishing table of its own for: [zone => true]. A zone page's whole Fishing tab goes to the
@@ -956,6 +1008,9 @@ function wowhead_pages_import(): array
         if (isset($quests[$quest]) || ((!isset($gaps['noGiver'][$quest]) || isset($roles['start'][$quest])) && (!isset($gaps['noEnder'][$quest]) || isset($roles['end'][$quest])))) continue;
         $unreadQuests++;
     }
+    // where each quest stands among others, as its page says it (crawler v8): kept with the snapshot, read by the
+    // quest chain check from the pages themselves
+    $ev['quest_chain'] = wowhead_pages_chain_facts($quests);
     // the turn-in words of the quests that lack them, from their pages kept whole (crawler v3)
     [$ev['text'], $noText] = wowhead_pages_texts($gaps['noText'] ?? []);
     if ($noText) $ev['left']['wowhead_quest_no_turn_in_text'] = $noText;
@@ -963,7 +1018,7 @@ function wowhead_pages_import(): array
     if ($unreadQuests) $ev['left']['wowhead_quest_not_read'] = $unreadQuests;
     $date = date('Y-m-d', $newest ?: time());
     snapshot_try('wowhead', $date, $ev, 'gaps');   // npc and object pages give only the drops worth a row (wowhead_pages_keep)
-    return wowhead_pages_card('wowhead', $ev, $date, $date . '-' . $newest, $gaps);
+    return wowhead_pages_card('wowhead', $ev, $date, $date . '-' . $newest, $gaps, wowhead_quest_chain_changes());
 }
 
 // ------------------------------------------------------------------ the round trip with the browser crawler
@@ -1034,9 +1089,10 @@ function wowhead_pages_clean($record): ?array
         $out['tabs'][(string)$name] = $kept;
     }
     if (!$out['tabs']) $out['tabs'] = new stdClass();
-    // map, series, what players' comments link to (crawler v4: [[rating, [[role, kind, id]...]]...]) and what a kill
-    // gives (crawler v6: [{faction, value, until?, mode?, players?}...]), numbers only
-    foreach (['map', 'series', 'comments', 'reputation'] as $extra) if (!empty($record[$extra]) && wowhead_pages_numbers_only($record[$extra])) $out[$extra] = $record[$extra];
+    // map, series, what players' comments link to (crawler v4: [[rating, [[role, kind, id]...]]...]), what a kill
+    // gives (crawler v6: [{faction, value, until?, mode?, players?}...]) and a quest's chain (crawler v8: {heading:
+    // [quest...]}, wowhead_quest_chain), numbers only
+    foreach (['map', 'series', 'chain', 'comments', 'reputation'] as $extra) if (!empty($record[$extra]) && wowhead_pages_numbers_only($record[$extra])) $out[$extra] = $record[$extra];
     // the model display ids of a creature's or object's page (crawler v2)
     if (!empty($record['model']) && is_array($record['model']) && array_is_list($record['model']))
         $out['model'] = array_values(array_slice(array_filter($record['model'], fn($m) => is_int($m) && $m > 0), 0, 8));
@@ -1340,7 +1396,7 @@ function wowhead_pages_queue(): array
         $pages[$kind] = wowhead_pages_brief($kind);
         foreach ($pages[$kind] as $id => $page) {
             // a Forever item or quest page read before the crawler kept its comments' links (record v4) is read again
-            if ($kind !== 'classic-item' && ($page['status'] ?? '') === 'ok' && (int)($page['v'] ?? 0) < ($kind === 'quest' ? WOWHEAD_PAGES_COMMENTS_WHOLE_V : WOWHEAD_PAGES_COMMENTS_V)) continue;
+            if ($kind !== 'classic-item' && ($page['status'] ?? '') === 'ok' && (int)($page['v'] ?? 0) < ($kind === 'quest' ? WOWHEAD_PAGES_CHAIN_V : WOWHEAD_PAGES_COMMENTS_V)) continue;
             if (!wowhead_stale((int)($page['fetched'] ?? 0), ($page['status'] ?? '') === 'missing', $id)) $read[$kind][$id] = true;
         }
     }
@@ -1399,12 +1455,40 @@ function wowhead_pages_queue(): array
     // the creatures whose kill gives reputation on the server, and their faction-mates: their page read again once the
     // crawler keeps what a kill gives (record v6), for the kill-reputation check
     $queue['reputation'] = wowhead_pages_reputation_queue(wowhead_pages_reputation_ids());
+    // every quest Forever added whose page is not held with its chain (record v8), or is due again
+    $queue['newQuests'] = wowhead_pages_new_quests_queue(wowhead_pages_new_quests(), $pages['quest']);
     foreach (wowhead_pages_missing_data() as $kind => $list) {
         $have = [];
         foreach (wowhead_pages_each($kind) as $page) if (!wowhead_stale((int)($page['fetched'] ?? 0), ($page['status'] ?? '') === 'missing', (int)$page['id'])) $have[(int)$page['id']] = true;
         $queue[$kind] = array_values(array_filter($list, fn($id) => !isset($have[$id])));
     }
     return $queue;
+}
+
+// ---------------------------------------------------------------- the quests Forever added
+//
+// Each one's page is read with its chain (record v8: series, prerequisites, exclusive quests, breadcrumbs), its text,
+// rewards and comments, and again when it is due ([wowhead] refresh_days): the quest chain check (tools/tracker.py
+// quest_chain_checks) compares the chain with quest_template_addon.
+
+/** The quests Forever added that players can see (ft_entities: new, not internal), in id order. */
+function wowhead_pages_new_quests(): array
+{
+    if (!table_exists('ft_entities')) return [];
+    return array_map(fn($r) => (int)$r['id'], rows("SELECT id FROM ft_entities WHERE type = 'quest' AND is_new = 1 AND internal = 0 ORDER BY id"));
+}
+
+/** Of $ids, the quests whose page is not held, held from before record v8, or due again. $pages: the quest shelf, brief. */
+function wowhead_pages_new_quests_queue(array $ids, array $pages): array
+{
+    $out = [];
+    foreach ($ids as $id) {
+        $page = $pages[$id] ?? null;
+        $missing = ($page['status'] ?? '') === 'missing';
+        if ($page && ($missing || (int)($page['v'] ?? 0) >= WOWHEAD_PAGES_CHAIN_V) && !wowhead_stale((int)($page['fetched'] ?? 0), $missing, $id)) continue;
+        $out[] = $id;
+    }
+    return $out;
 }
 
 // ---------------------------------------------------------------- what a kill gives
@@ -1492,7 +1576,10 @@ function wowhead_pages_crawler(array $queue, bool $full = false): string
         $keys = array_merge(array_map(fn($q) => "guides:$q", (array)($queue['guides']['indexes'][$part] ?? [])), array_map(fn($q) => "guide:$q", (array)($queue['guides']['guides'][$part] ?? [])));
         if ($keys) $lines[] = '  await WHC.prioritize(' . json_encode($keys, JSON_UNESCAPED_SLASHES) . ', ' . json_encode($tier) . ", $guideOptions);";
     }
-    $put('quest', $queue['quest'] ?? [], 'gap', WOWHEAD_PAGES_COMMENTS_WHOLE_V);
+    $put('quest', $queue['quest'] ?? [], 'gap', WOWHEAD_PAGES_CHAIN_V);
+    // every quest Forever added (wowhead_pages_new_quests): its chain, text, rewards and comments, read again when the
+    // tab's copy is older than record v8
+    $put('quest', $queue['newQuests'] ?? [], 'gap', WOWHEAD_PAGES_CHAIN_V);
     // creatures and objects whose comments may name a missing giver or ender: before the items, the quests they are for
     // being what the server misses most
     foreach ($queue['comments'] ?? [] as $kind => $ids) $put((string)$kind, (array)$ids, 'gap', WOWHEAD_PAGES_COMMENTS_V);

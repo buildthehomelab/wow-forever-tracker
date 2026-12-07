@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Quest pages keep their chain, and a check compares it with the server.** The crawler (record version 8) now keeps
+  what a quest page's infobox says of the quests around it: its series, "Requires", "Requires Any", "Disables" and
+  breadcrumbs. Every quest Forever added is queued again until its page is held with it. The analysis writes
+  `ft_quest_chain_checks` (The Forge › Checks › Quest chains): quests gated behind another quest than Wowhead's, or
+  behind a quest only an item starts, exclusive groups and breadcrumbs that differ, and quests nobody can start or whose
+  start item drops nowhere or almost never. The one quest Wowhead requires goes on the Wowhead import card
+  (`quest_template_addon.PrevQuestID`, `BreadcrumbForQuestId`). See docs/WOWHEAD-PAGES.md.
+
 - **Wowhead's drops counted in too few loots are used when nothing else gives the item.** Broken Tooth's Flayed Hide
   (1 drop in 2 loots) stayed without a source although Wowhead names its creature. Such a drop of a gap item is now
   written at a provisional rate (drops over loots, 50% at most) with "(few loots)" in its Comment; it never changes a

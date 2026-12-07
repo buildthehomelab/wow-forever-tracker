@@ -125,6 +125,30 @@ test('a quest series: the quests before and after, 0 for the page itself', () =>
   assert.deepEqual(tip, ['Consumable']);
 });
 
+test('a quest chain: the series table in HTML, and every heading of the infobox that links quests', () => {
+  const box = '<table class="infobox"><tr><th id="infobox-quick-facts">Quick Facts</th></tr><tr><td><div id="infobox-contents-0"></div></td></tr>'
+    + '<tr><th>Series</th></tr><tr><td><div class="infobox-spacer"></div><table class="series">'
+    + '<tr><th>1.</th><td><div><a href="/forever/quest=94885/field-marshals-log">Field Marshal\'s Log</a></div></td></tr>'
+    + '<tr><th>2.</th><td><div><b>Saving Marshal Ryan</b></div></td></tr>'
+    + '<tr><th>3.</th><td><div><a href="/forever/quest=94890/x">X</a></div></td></tr></table></td></tr>'
+    + '<tr><th>Requires Any</th></tr><tr><td><script>WH.markup.printHtml("[ul][li][quest=94880][\\/li][li][url=\\/forever\\/quest=94881]Y[\\/url][\\/li][\\/ul]", "x");</script></td></tr>'
+    + '<tr><th>Disables</th></tr><tr><td><script>WH.markup.printHtml("[ul][li][quest=94886][\\/li][\\/ul]", "y");</script></td></tr>'
+    + '<tr><th>Screenshots</th></tr><tr><td>none</td></tr></table>';
+  const quest = '<script>var g_pageInfo = {type: 5, typeId: 94887};WH.markup.printHtml("[ul][li]Start: [url=\\/forever\\/npc=257558]Demar[\\/url][\\/li][li]Breadcrumb for: [url=\\/forever\\/quest=94899]Z[\\/url][\\/li][\\/ul]", "infobox-contents-0");</script>'
+    + box + ' wowhead ' + 'x'.repeat(6000);
+  const record = crawler.extract('quest', 94887, quest, 200, '');
+  assert.deepEqual(record.series, [94885, 0, 94890]);
+  assert.deepEqual(record.chain, { series: [94885, 0, 94890], 'requires-any': [94880, 94881], disables: [94886], 'quick-breadcrumb-for': [94899], breadcrumb: [94899] });
+  assert.equal(record.full.chain['requires-any'].title, 'Requires Any');
+  assert.equal(record.v, 8);
+  // a page without any of it keeps no chain; the series in markup still counts
+  const plain = crawler.extract('quest', 5, '<script>var g_pageInfo = {type: 5, typeId: 5};</script> wowhead ' + 'x'.repeat(6000), 200, '');
+  assert.equal(plain.chain, undefined);
+  assert.deepEqual(crawler.questChain('[table class=series][tr][td][url=\\/quest=1]A[\\/url][\\/td][\\/tr][tr][td][b]B[\\/b][\\/td][\\/tr][\\/table]').series.quests, [1, 0]);
+  // a single "Requires" heading
+  assert.deepEqual(crawler.questChain('<table class="infobox"><tr><th>Requires</th></tr><tr><td><script>WH.markup.printHtml("[quest=12]");</script></td></tr></table>'), { requires: { title: 'Requires', quests: [12] } });
+});
+
 // ------------------------------------------------------------------ the pace
 const run = (p, answers) => { const waits = []; for (const a of answers) { const r = crawler.paced(p, a); p = r.p; waits.push(r.wait); } return [p, waits]; };
 const pages = n => Array(n).fill('page');

@@ -701,6 +701,78 @@ def quest_reward_checks():
         + f' ({len(rows)} quests with an item reward, {len(set(rows) & set(records))} of them recorded on live)')
 
 
+def quest_chain_checks(content):
+    """Compares where each quest stands among others (quest_template_addon: PrevQuestID, NextQuestID, ExclusiveGroup,
+    BreadcrumbForQuestId) with its Wowhead page read with its chain (crawler record v8), and finds the quests nobody
+    can start: no starter, starters that stand nowhere, a start item that drops nowhere or almost never (ft.questchain).
+    Writes ft_quest_chain_checks: a report. The values Wowhead states plainly (one required quest, one breadcrumb) are
+    its fix columns, which the Wowhead import card offers (app/wowheadpages.php wowhead_quest_chain_changes)."""
+    from ft import questchain
+    if not sqlio.has_table('ft_source_answers', 'tracker') or not sqlio.has_table('quest_template_addon'):
+        log('quest chain check: no Wowhead pages or no quest_template_addon, skipped')
+        return
+    num = lambda v: int(float(v)) if v not in (None, '', 'NULL') else 0
+    names = {num(r['ID']): r['LogTitle'] or '' for r in sqlio.query('SELECT ID, LogTitle FROM quest_template')}
+    addon = {num(r['ID']): (num(r['PrevQuestID']), num(r['NextQuestID']), num(r['ExclusiveGroup']), num(r['BreadcrumbForQuestId']))
+             for r in sqlio.query('SELECT ID, PrevQuestID, NextQuestID, ExclusiveGroup, BreadcrumbForQuestId FROM quest_template_addon')}
+    starters = {}
+    for table, spawns in (('creature_queststarter', 'creature'), ('gameobject_queststarter', 'gameobject')):
+        for r in sqlio.query(f'SELECT s.quest, MAX(EXISTS (SELECT 1 FROM `{spawns}` w WHERE w.id = s.id)) spawned FROM `{table}` s GROUP BY s.quest'):
+            starters[num(r['quest'])] = starters.get(num(r['quest']), False) or bool(num(r['spawned']))
+    for table in ('game_event_creature_quest', 'game_event_gameobject_quest'):   # a holiday's starters: up while it runs
+        if sqlio.has_table(table):
+            for r in sqlio.query(f'SELECT DISTINCT quest FROM `{table}`'):
+                starters[num(r['quest'])] = True
+    item_starts = {}
+    for item, record in (content.get('item') or {}).items():
+        quest = int(((record or {}).get('facts') or {}).get('startquest') or 0)
+        if quest > 0:
+            item_starts.setdefault(quest, []).append(int(item))
+    items = sorted({i for found in item_starts.values() for i in found})
+    item_sources = {}
+    for chunk in range(0, len(items), 1000):
+        ids = ','.join(map(str, items[chunk:chunk + 1000]))
+        for table in ('creature_loot_template', 'gameobject_loot_template', 'item_loot_template', 'reference_loot_template', 'pickpocketing_loot_template',
+                      'skinning_loot_template', 'fishing_loot_template', 'spell_loot_template', 'mail_loot_template'):
+            if not sqlio.has_table(table):
+                continue
+            # a row in an equal-chance group (Chance 0) shares its group's 100 %: counted as found, not as rare
+            for r in sqlio.query(f'SELECT Item, MAX(IF(Chance > 0, Chance, 100)) c FROM `{table}` WHERE ItemType = 0 AND Item IN ({ids}) GROUP BY Item'):
+                item_sources[num(r['Item'])] = max(item_sources.get(num(r['Item'])) or 0, float(r['c'] or 0))
+        given = 'SELECT item FROM npc_vendor WHERE item IN ({0}) UNION SELECT StartItem FROM quest_template WHERE StartItem IN ({0})'.format(ids)
+        given += ''.join(f' UNION SELECT {c} FROM quest_template WHERE {c} IN ({ids})' for c in [f'RewardItem{n}' for n in range(1, 5)] + [f'RewardChoiceItemID{n}' for n in range(1, 7)])
+        for r in sqlio.query(given):
+            item_sources[num(r['item'])] = 100.0
+    pages, visible = {}, set()
+    for r in sqlio.query("SELECT id, version, status, JSON_EXTRACT(data, '$.chain') chain FROM ft_source_answers"
+                         " WHERE source = 'wowhead' AND feed = 'page' AND branch = 'forever' AND kind = 'quest'", 'tracker'):
+        quest = num(r['id'])
+        if r['status'] != 'found':
+            continue
+        visible.add(quest)
+        if num(r['version']) >= questchain.CHAIN_V:
+            try:
+                chain = json.loads(r['chain']) if r['chain'] not in (None, '', 'NULL') else {}
+            except ValueError:
+                chain = {}
+            pages[quest] = chain if isinstance(chain, dict) else {}
+    found, counts = questchain.compare(set(names), addon, pages, starters, item_starts, item_sources, names, visible & set(names))
+    e = sqlio.escape
+    path = os.path.join(DATA, 'quest-chain-checks.sql')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('SET NAMES utf8mb4;\nDROP TABLE IF EXISTS ft_quest_chain_checks;\n'
+                'CREATE TABLE ft_quest_chain_checks (quest INT NOT NULL PRIMARY KEY, name VARCHAR(255) NOT NULL, issues VARCHAR(64) NOT NULL,'
+                ' prev INT NOT NULL, next INT NOT NULL, exclusive_group INT NOT NULL, breadcrumb INT NOT NULL, wh_requires VARCHAR(255) NULL,'
+                ' wh_series_prev INT NULL, wh_series_next INT NULL, wh_disables VARCHAR(255) NULL, wh_breadcrumb VARCHAR(255) NULL,'
+                ' start_items VARCHAR(255) NOT NULL, item_chance DOUBLE NULL, fix_prev INT NULL, fix_breadcrumb INT NULL, note TEXT NOT NULL,'
+                ' KEY ix_issues (issues)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n')
+        for chunk in range(0, len(found), 500):
+            f.write('INSERT INTO ft_quest_chain_checks VALUES ' + ','.join('(' + ','.join(e(v) for v in row) + ')' for row in found[chunk:chunk + 500]) + ';\n')
+    sqlio.execute_file(path, 'tracker')
+    log('quest chain check: ' + (', '.join(f'{k}={v}' for k, v in sorted(counts.items())) or 'nothing found')
+        + f' ({len(pages)} Wowhead pages with their chain, {len(visible)} quest pages in all)')
+
+
 def class_stat_checks():
     """Runs every race and class the server lets players make (playercreateinfo) through the core's Classic stat
     formulas, level 1 to 60, naked (ft.classstats), and writes ft_class_checks: where a formula gives nothing (no health
@@ -1104,6 +1176,10 @@ def analyse(args):
         quest_reward_checks()
     except Exception as error:  # a report only, like the creature checks
         log(f'quest reward check failed, skipped: {error}')
+    try:
+        quest_chain_checks(content)
+    except Exception as error:  # a report only, like the checks
+        log(f'quest chain check failed, skipped: {error}')
     try:
         class_stat_checks()
     except Exception as error:  # a report only, like the checks
