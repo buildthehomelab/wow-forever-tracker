@@ -378,8 +378,16 @@ with 0 for the page's own quest); the whole page in the answers table holds them
 **Read again.** Every quest Forever added that players see (`ft_entities`: new, not internal) is queued, tier `gap`,
 until its page is held from record v8 or later; then again when due (`[wowhead] refresh_days`). So are the gap quests.
 A series step can hold two quests side by side; the page's own one, in bold, stands for the step (record v9: before
-it the step kept the other quest, and the series lacked the page's own). The pages read before v9 whose series lacks
-their own quest are queued again, tier `gap`.
+it the step kept the other quest, and the series lacked the page's own). Since record v10 the chain keeps every quest
+of each step too, as `series-steps` (`[[10], [0, 21], [30, 31]]`, 0 the page's own quest), when a step holds more than
+one; the series keeps one a step. The pages read before v10 whose series lacks their own quest, or whose quest the
+check finds a gate or next quest wrong for (`prev`, `prev_extra`, `prev_missing`, `next`), are queued again, tier `gap`.
+
+Every quest of the step before is a quest before it, and every quest of the step after one after it; a quest beside
+it in its step has no order against it (the server may chain them either way). A series often mixes races and classes:
+Wowhead puts a Tauren druid's quest in the series of a druid quest only the new races take. A quest of a step before
+or after counts only when the same character may take both (`AllowableRaces` and `AllowableClasses` overlap; 0 or
+every bit: anyone); a step whose quests are all other characters' says nothing of this one.
 
 **The check.** The analysis compares the chain with `quest_template_addon` (tools/ft/questchain.py, tools/tracker.py
 `quest_chain_checks`) and writes `ft_quest_chain_checks`, shown on The Forge › Checks › Quest chains: a quest that

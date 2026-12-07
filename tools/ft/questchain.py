@@ -4,6 +4,10 @@ Wowhead's quest page shows, beside its Quick Facts, the quest's series (the ques
 the quests it requires ("Requires": every one of them; "Requires Any": one of them), the quests it closes ("Disables":
 an exclusive group) and the quest it is a breadcrumb for. The crawler keeps them since record v8 as a page's chain:
 {heading key: [quest...]}, the series with 0 for the page's own quest (tools/wowhead-pages/crawler.js questChain).
+A step of the series may hold two or more quests side by side (often the same quest for other races or classes): the
+series keeps one a step, 'series-steps' (record v10) every quest of each step. A step's quests before or after this
+one count only when the same character could take them (their races and classes overlap): Wowhead puts a Night Elf
+hunter's quest in the series of a quest only the new races take.
 
 The server says the same in quest_template_addon: PrevQuestID (a quest to have done; below 0, one to have in the log),
 NextQuestID (the quest this one opens), ExclusiveGroup (above 0: one quest of the group closes the others) and
@@ -30,8 +34,10 @@ def wowhead_chain(quest, chain):
     own words; any that names a requirement, a breadcrumb or what it opens ("Unlocks", "Unlocks On Accept") counts as
     such; "Storyline" (the zone's story, not this quest's chain) does not."""
     out = {'requires': set(), 'any': set(), 'in_log': set(), 'disables': set(), 'breadcrumb': set(), 'opens': set(), 'prev': 0,
-           'next': 0, 'series': []}
+           'next': 0, 'series': [], 'prev_all': set(), 'next_all': set(), 'beside': set()}
     for key, value in (chain or {}).items():
+        if key == 'series-steps':
+            continue
         ids = _quests(value)
         if key == 'series':
             steps = [quest if q == 0 else q for q in ids]
@@ -53,10 +59,37 @@ def wowhead_chain(quest, chain):
             out['disables'] |= ids
         elif 'opens' in words or 'enables' in words or 'leads' in words or 'unlocks' in words:
             out['opens'] |= ids
+    # every quest of the steps around this one ('series-steps', record v10), else the one the series keeps a step
+    steps = [[quest if q == 0 else q for q in _quests(step)] for step in (chain or {}).get('series-steps') or [] if isinstance(step, list)]
+    at = next((i for i, step in enumerate(steps) if quest in step), None)
+    if at is not None:
+        out['prev_all'] = set(steps[at - 1]) if at > 0 else set()
+        out['next_all'] = set(steps[at + 1]) if at + 1 < len(steps) else set()
+        out['beside'] = set(steps[at]) - {quest}
+    else:
+        out['prev_all'] = {out['prev']} if out['prev'] else set()
+        out['next_all'] = {out['next']} if out['next'] else set()
     return out
 
 
-def compare(quests, addon, pages, starters, item_starts, item_sources, names=None, visible=None):
+ALL = (1 << 64) - 1
+
+
+def _overlap(a, b):
+    """True when masks a and b (AllowableRaces, AllowableClasses; 0 or all bits: anyone) share a bit."""
+    a, b = (a or ALL) & ALL, (b or ALL) & ALL
+    return bool(a & b)
+
+
+def same_player(players, a, b):
+    """True when one character may take both quests a and b: players {quest: (races, classes)}; unknown counts."""
+    if a not in players or b not in players:
+        return True
+    (ra, ca), (rb, cb) = players[a], players[b]
+    return _overlap(ra, rb) and _overlap(ca, cb)
+
+
+def compare(quests, addon, pages, starters, item_starts, item_sources, names=None, visible=None, players=None):
     """The findings: a row a quest, (quest, name, issues, prev, next, group, breadcrumb, wh_requires, wh_series_prev,
     wh_series_next, wh_disables, wh_breadcrumb, start_items, item_chance, fix_prev, fix_breadcrumb, note).
 
@@ -66,9 +99,11 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
     starts, spawned True when one of them stands in the world. item_starts: {quest: [item...]}. item_sources: {item:
     best drop chance in percent, None when no loot, vendor or quest gives it}. visible: the quests whose Wowhead page
     names who starts them: a quest nobody starts is a finding only among them (the server and Wowhead keep many that
-    scripts, spells or nothing give, placeholders and hidden tracking quests among them).
+    scripts, spells or nothing give, placeholders and hidden tracking quests among them). players: {quest: (races,
+    classes)} (AllowableRaces, AllowableClasses): a series step's quest another character takes says nothing.
     """
     names = names or {}
+    players = players or {}
     groups = {}
     for q, row in addon.items():
         if row[2]:
@@ -85,15 +120,22 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
         fix_prev = fix_crumb = None
         if wh is not None:
             explicit = wh['requires'] | wh['any'] | wh['in_log']
-            wanted = explicit or ({wh['prev']} if wh['prev'] else set())
-            if prev and abs(prev) not in wanted:
-                # a page that shows no chain at all says nothing of what comes before: only one that shows some does
-                if wanted or page:
+            # the series' step before this one: its quests this quest's character may take
+            series_prev = {q for q in wh['prev_all'] if same_player(players, quest, q)}
+            series_next = {q for q in wh['next_all'] if same_player(players, quest, q)}
+            wanted = explicit or series_prev
+            # a quest side by side with this one in its series: Wowhead gives no order between them
+            if prev and not explicit and abs(prev) in wh['beside']:
+                pass
+            elif prev and abs(prev) not in wanted:
+                # a page that shows no chain at all says nothing of what comes before: only one that shows some does,
+                # and a series whose step before holds other characters' quests only says nothing either
+                if wanted or (page and not (wh['prev_all'] - series_prev)):
                     issues.append('prev' if wanted else 'prev_extra')
                     notes.append(f'PrevQuestID {prev}, Wowhead ' + (f'requires {sorted(wanted)}' if wanted else 'names no quest before it'))
             elif not prev and wanted:
                 issues.append('prev_missing')
-                notes.append(f'no PrevQuestID, Wowhead ' + (f'requires {sorted(explicit)}' if explicit else f'has {wh["prev"]} before it in its series'))
+                notes.append(f'no PrevQuestID, Wowhead ' + (f'requires {sorted(explicit)}' if explicit else f'has {sorted(series_prev)} before it in its series'))
             plain = wh['requires'] | wh['in_log']
             if len(plain) == 1 and not wh['any'] and has_row:
                 one = next(iter(plain))
@@ -105,9 +147,9 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
                     if prev and abs(prev) == one:
                         issues.append('prev')
                         notes.append(f'PrevQuestID {prev}, Wowhead requires {one} in progress (in the log)')
-            if nxt and nxt != wh['next'] and nxt not in wh['opens'] and not (pages.get(nxt) is not None and quest in _before(nxt, pages[nxt])):
+            if nxt and (series_next or not wh['next_all']) and nxt not in series_next and nxt not in wh['beside'] and nxt not in wh['opens'] and not (pages.get(nxt) is not None and quest in _before(nxt, pages[nxt])):
                 issues.append('next')
-                notes.append(f'NextQuestID {nxt}, Wowhead ' + (f'has {wh["next"]} after it' if wh['next'] else 'names no quest after it'))
+                notes.append(f'NextQuestID {nxt}, Wowhead ' + (f'has {sorted(series_next)} after it' if series_next else 'names no quest after it'))
             members = groups.get(group, set()) - {quest} if group > 0 else set()
             if wh['disables'] and wh['disables'] != members:
                 issues.append('exclusive')
@@ -147,14 +189,17 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
             continue
         join = lambda s: ','.join(map(str, sorted(s)))[:255] if s else ''
         out.append((quest, names.get(quest, ''), ','.join(issues)[:64], prev, nxt, group, crumb,
-                    join(wh['requires'] | wh['any'] | wh['in_log']) if wh else None, wh['prev'] if wh else None, wh['next'] if wh else None,
+                    join(wh['requires'] | wh['any'] | wh['in_log']) if wh else None,
+                    (wh['prev'] if wh['prev'] in series_prev else min(series_prev, default=None)) if wh else None,
+                    (wh['next'] if wh['next'] in series_next else min(series_next, default=None)) if wh else None,
                     join(wh['disables']) if wh else None, join(wh['breadcrumb']) if wh else None,
                     ','.join(map(str, items))[:255], chance, fix_prev, fix_crumb, '; '.join(notes)))
     return out, counts
 
 
 def _before(quest, chain):
-    """The quests Wowhead says come before $quest: its requirements and the step before it in its series."""
+    """The quests Wowhead says come before $quest: its requirements, the step before it in its series and the quests
+    beside it there."""
     wh = wowhead_chain(quest, chain)
-    return wh['requires'] | wh['any'] | ({wh['prev']} if wh['prev'] else set())
+    return wh['requires'] | wh['any'] | wh['prev_all'] | wh['beside']
 
