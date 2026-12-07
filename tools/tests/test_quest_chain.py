@@ -54,6 +54,14 @@ class SeriesSteps(unittest.TestCase):
         self.assertEqual(rows[2][ISSUES], 'prev')
 
 
+    def test_a_series_quest_the_server_lacks_says_nothing(self):
+        # The Ancient Hilt: Wowhead's series has a hidden quest before it that the server does not have
+        rows, _ = run([93161, 98372], addon={93161: (98372, 0, 0, 0)}, pages={93161: {'series': [93173, 0]}})
+        self.assertNotIn(93161, rows)
+        rows, _ = run([93161], addon={93161: (0, 0, 0, 0)}, pages={93161: {'series': [93173, 0]}})
+        self.assertNotIn(93161, rows)   # no prev_missing either
+
+
 class Compare(unittest.TestCase):
     def test_a_gate_wowhead_does_not_name(self):
         # Saving Marshal Ryan: the server waits for a quest only a rare item starts; Wowhead requires another
