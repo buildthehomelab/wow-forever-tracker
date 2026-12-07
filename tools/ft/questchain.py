@@ -26,9 +26,11 @@ def _quests(value):
 
 def wowhead_chain(quest, chain):
     """A page's chain as sets: {'requires', 'any', 'disables', 'breadcrumb', 'opens'} and the series' 'prev' and
-    'next' (0 when none). The headings are Wowhead's own words; any that names a requirement, a breadcrumb or what it
-    opens counts as such."""
-    out = {'requires': set(), 'any': set(), 'disables': set(), 'breadcrumb': set(), 'opens': set(), 'prev': 0, 'next': 0, 'series': []}
+    'next' (0 when none), 'in_log' the quests to have in the log ("Requires In Progress"). The headings are Wowhead's
+    own words; any that names a requirement, a breadcrumb or what it opens ("Unlocks", "Unlocks On Accept") counts as
+    such; "Storyline" (the zone's story, not this quest's chain) does not."""
+    out = {'requires': set(), 'any': set(), 'in_log': set(), 'disables': set(), 'breadcrumb': set(), 'opens': set(), 'prev': 0,
+           'next': 0, 'series': []}
     for key, value in (chain or {}).items():
         ids = _quests(value)
         if key == 'series':
@@ -43,11 +45,13 @@ def wowhead_chain(quest, chain):
         words = key.replace('quick-', '')
         if 'breadcrumb' in words:
             out['breadcrumb'] |= ids
+        elif 'requires' in words and 'progress' in words:   # "Requires In Progress": a quest to have in the log
+            out['in_log'] |= ids
         elif 'requires' in words or 'prerequisite' in words or 'previous' in words:
             out['any' if ('any' in words or 'one' in words) else 'requires'] |= ids
         elif 'disables' in words or 'exclusive' in words or 'closes' in words:
             out['disables'] |= ids
-        elif 'opens' in words or 'enables' in words or 'leads' in words:
+        elif 'opens' in words or 'enables' in words or 'leads' in words or 'unlocks' in words:
             out['opens'] |= ids
     return out
 
@@ -60,8 +64,9 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
     BreadcrumbForQuestId)}, the rows quest_template_addon has. pages: {quest: chain} of the Wowhead pages read with it
     (record v8 or later; {} when the page has none). starters: {quest: spawned} for the quests a creature or object
     starts, spawned True when one of them stands in the world. item_starts: {quest: [item...]}. item_sources: {item:
-    best drop chance in percent, None when no loot, vendor or quest gives it}. visible: the quests Wowhead has a page
-    of (players see them): a quest nobody starts is a finding only among them (the server keeps many hidden ones).
+    best drop chance in percent, None when no loot, vendor or quest gives it}. visible: the quests whose Wowhead page
+    names who starts them: a quest nobody starts is a finding only among them (the server and Wowhead keep many that
+    scripts, spells or nothing give, placeholders and hidden tracking quests among them).
     """
     names = names or {}
     groups = {}
@@ -79,16 +84,27 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
         issues, notes = [], []
         fix_prev = fix_crumb = None
         if wh is not None:
-            explicit = wh['requires'] | wh['any']
+            explicit = wh['requires'] | wh['any'] | wh['in_log']
             wanted = explicit or ({wh['prev']} if wh['prev'] else set())
             if prev and abs(prev) not in wanted:
-                issues.append('prev' if wanted else 'prev_extra')
-                notes.append(f'PrevQuestID {prev}, Wowhead ' + (f'requires {sorted(wanted)}' if wanted else 'names no quest before it'))
+                # a page that shows no chain at all says nothing of what comes before: only one that shows some does
+                if wanted or page:
+                    issues.append('prev' if wanted else 'prev_extra')
+                    notes.append(f'PrevQuestID {prev}, Wowhead ' + (f'requires {sorted(wanted)}' if wanted else 'names no quest before it'))
             elif not prev and wanted:
                 issues.append('prev_missing')
                 notes.append(f'no PrevQuestID, Wowhead ' + (f'requires {sorted(explicit)}' if explicit else f'has {wh["prev"]} before it in its series'))
-            if len(wh['requires']) == 1 and not wh['any'] and has_row and abs(prev) not in wh['requires']:
-                fix_prev = next(iter(wh['requires']))
+            plain = wh['requires'] | wh['in_log']
+            if len(plain) == 1 and not wh['any'] and has_row:
+                one = next(iter(plain))
+                # below 0: to have in the log. A server that waits for it in the log where Wowhead only says
+                # "Requires" is left as it is; one that waits for it done where Wowhead says "In Progress" is not
+                want = -one if wh['in_log'] else one
+                if (prev != want) if wh['in_log'] else (abs(prev) != one):
+                    fix_prev = want
+                    if prev and abs(prev) == one:
+                        issues.append('prev')
+                        notes.append(f'PrevQuestID {prev}, Wowhead requires {one} in progress (in the log)')
             if nxt and nxt != wh['next'] and nxt not in wh['opens'] and not (pages.get(nxt) is not None and quest in _before(nxt, pages[nxt])):
                 issues.append('next')
                 notes.append(f'NextQuestID {nxt}, Wowhead ' + (f'has {wh["next"]} after it' if wh['next'] else 'names no quest after it'))
@@ -111,7 +127,7 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
             if not items:
                 if quest in (visible if visible is not None else pages):
                     issues.append('no_starter')
-                    notes.append('no creature, object or item starts it')
+                    notes.append('no creature, object or item starts it; Wowhead names a starter')
             else:
                 known = [item_sources.get(i) for i in items]
                 best = max((c for c in known if c is not None), default=None)
@@ -131,7 +147,7 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
             continue
         join = lambda s: ','.join(map(str, sorted(s)))[:255] if s else ''
         out.append((quest, names.get(quest, ''), ','.join(issues)[:64], prev, nxt, group, crumb,
-                    join(wh['requires'] | wh['any']) if wh else None, wh['prev'] if wh else None, wh['next'] if wh else None,
+                    join(wh['requires'] | wh['any'] | wh['in_log']) if wh else None, wh['prev'] if wh else None, wh['next'] if wh else None,
                     join(wh['disables']) if wh else None, join(wh['breadcrumb']) if wh else None,
                     ','.join(map(str, items))[:255], chance, fix_prev, fix_crumb, '; '.join(notes)))
     return out, counts

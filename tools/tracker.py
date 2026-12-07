@@ -744,12 +744,16 @@ def quest_chain_checks(content):
         for r in sqlio.query(given):
             item_sources[num(r['item'])] = 100.0
     pages, visible = {}, set()
-    for r in sqlio.query("SELECT id, version, status, JSON_EXTRACT(data, '$.chain') chain FROM ft_source_answers"
+    # visible: a page whose Quick Facts name who starts the quest (Wowhead's quest-start line); a quest with none is
+    # given by a script, a spell or nothing (placeholders, hidden tracking quests): the server lacking a starter is no gap
+    for r in sqlio.query("SELECT id, version, status, JSON_EXTRACT(data, '$.chain') chain,"
+                         " JSON_EXTRACT(data, '$.quick') LIKE '%quest-start%' started FROM ft_source_answers"
                          " WHERE source = 'wowhead' AND feed = 'page' AND branch = 'forever' AND kind = 'quest'", 'tracker'):
         quest = num(r['id'])
         if r['status'] != 'found':
             continue
-        visible.add(quest)
+        if num(r['started']):
+            visible.add(quest)
         if num(r['version']) >= questchain.CHAIN_V:
             try:
                 chain = json.loads(r['chain']) if r['chain'] not in (None, '', 'NULL') else {}
@@ -770,7 +774,7 @@ def quest_chain_checks(content):
             f.write('INSERT INTO ft_quest_chain_checks VALUES ' + ','.join('(' + ','.join(e(v) for v in row) + ')' for row in found[chunk:chunk + 500]) + ';\n')
     sqlio.execute_file(path, 'tracker')
     log('quest chain check: ' + (', '.join(f'{k}={v}' for k, v in sorted(counts.items())) or 'nothing found')
-        + f' ({len(pages)} Wowhead pages with their chain, {len(visible)} quest pages in all)')
+        + f' ({len(pages)} Wowhead pages with their chain, {len(visible)} pages naming a starter)')
 
 
 def class_stat_checks():
