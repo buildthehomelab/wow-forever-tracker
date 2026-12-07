@@ -11,6 +11,8 @@
   all of them as `series-steps`, and the check takes any quest of the step before as a right gate and a quest beside it
   as no order at all. A step's quest that another race or class takes (the Tauren druid's before the new races'
   Moonglade) no longer counts as Wowhead's gate. The flagged quests' pages are read again.
+- **A series quest the server lacks says nothing of a gate.** Wowhead's series can list hidden quests the server does
+  not have (The Ancient Hilt after 93173): they no longer count as the quest before or after.
 - **QuestieDB is read again.** Since 2026-12-07 every analysis ended Failed at "later: QuestieDB not read": Questie's
   `foreverQuestFixes.lua` now picks a quest's next quest by the player's class, `({["DRUID"] = 84171, ...})[playerClass]`,
   in `LoadDynamic`. The Lua reader now reads a table indexed where it is written: a literal index gives the entry, an

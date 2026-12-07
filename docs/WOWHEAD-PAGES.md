@@ -386,7 +386,7 @@ check finds a gate or next quest wrong for (`prev`, `prev_extra`, `prev_missing`
 Every quest of the step before is a quest before it, and every quest of the step after one after it; a quest beside
 it in its step has no order against it (the server may chain them either way). A series often mixes races and classes:
 Wowhead puts a Tauren druid's quest in the series of a druid quest only the new races take. A quest of a step before
-or after counts only when the same character may take both (`AllowableRaces` and `AllowableClasses` overlap; 0 or
+or after counts only when the server has it and the same character may take both (`AllowableRaces` and `AllowableClasses` overlap; 0 or
 every bit: anyone); a step whose quests are all other characters' says nothing of this one.
 
 **The check.** The analysis compares the chain with `quest_template_addon` (tools/ft/questchain.py, tools/tracker.py

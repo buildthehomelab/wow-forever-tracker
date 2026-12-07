@@ -6,8 +6,9 @@ an exclusive group) and the quest it is a breadcrumb for. The crawler keeps them
 {heading key: [quest...]}, the series with 0 for the page's own quest (tools/wowhead-pages/crawler.js questChain).
 A step of the series may hold two or more quests side by side (often the same quest for other races or classes): the
 series keeps one a step, 'series-steps' (record v10) every quest of each step. A step's quests before or after this
-one count only when the same character could take them (their races and classes overlap): Wowhead puts a Night Elf
-hunter's quest in the series of a quest only the new races take.
+one count only when the server has them and the same character could take them (their races and classes overlap):
+Wowhead puts a Night Elf hunter's quest in the series of a quest only the new races take, and hidden quests the server
+lacks.
 
 The server says the same in quest_template_addon: PrevQuestID (a quest to have done; below 0, one to have in the log),
 NextQuestID (the quest this one opens), ExclusiveGroup (above 0: one quest of the group closes the others) and
@@ -120,9 +121,10 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
         fix_prev = fix_crumb = None
         if wh is not None:
             explicit = wh['requires'] | wh['any'] | wh['in_log']
-            # the series' step before this one: its quests this quest's character may take
-            series_prev = {q for q in wh['prev_all'] if same_player(players, quest, q)}
-            series_next = {q for q in wh['next_all'] if same_player(players, quest, q)}
+            # the series' step before this one: its quests the server has and this quest's character may take (a
+            # hidden quest Wowhead lists that the server lacks gates nothing here)
+            series_prev = {q for q in wh['prev_all'] if q in quests and same_player(players, quest, q)}
+            series_next = {q for q in wh['next_all'] if q in quests and same_player(players, quest, q)}
             wanted = explicit or series_prev
             # a quest side by side with this one in its series: Wowhead gives no order between them
             if prev and not explicit and abs(prev) in wh['beside']:
