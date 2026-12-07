@@ -557,7 +557,10 @@ const WOWHEAD_COMMENT_KINDS = [1 => 'npc', 2 => 'object', 3 => 'item', 4 => 'que
 const WOWHEAD_COMMENT_START = 1, WOWHEAD_COMMENT_END = 2, WOWHEAD_COMMENT_DROP = 3, WOWHEAD_COMMENT_SELL = 4;   // COMMENT_ROLES
 const WOWHEAD_PAGES_COMMENTS_V = 4;   // the crawler's record version that keeps the comments' links
 const WOWHEAD_PAGES_COMMENTS_WHOLE_V = 5;   // ... and their words (full.comments)
-const WOWHEAD_PAGES_CHAIN_V = 8;   // ... and a quest's chain (series, prerequisites, exclusive quests): what quest pages are read again for
+const WOWHEAD_PAGES_CHAIN_V = 8;
+// ... and a series step of two quests side by side read right: a page read before kept the other quest for the step,
+// and its series lacks the page's own quest (wowhead_pages_series_again)
+const WOWHEAD_PAGES_SERIES_V = 9;   // ... and a quest's chain (series, prerequisites, exclusive quests): what quest pages are read again for
 
 /**
  * The comments' links of Forever's pages (crawler v4, record 'comments': [[rating, [[role, kind, id]...]]...]) as
@@ -1461,6 +1464,7 @@ function wowhead_pages_queue(): array
     $queue['reputation'] = wowhead_pages_reputation_queue(wowhead_pages_reputation_ids());
     // every quest Forever added whose page is not held with its chain (record v8), or is due again
     $queue['newQuests'] = wowhead_pages_new_quests_queue(wowhead_pages_new_quests(), $pages['quest']);
+    $queue['seriesAgain'] = wowhead_pages_series_again();
     foreach (wowhead_pages_missing_data() as $kind => $list) {
         $have = [];
         foreach (wowhead_pages_each($kind) as $page) if (!wowhead_stale((int)($page['fetched'] ?? 0), ($page['status'] ?? '') === 'missing', (int)$page['id'])) $have[(int)$page['id']] = true;
@@ -1480,6 +1484,16 @@ function wowhead_pages_new_quests(): array
 {
     if (!table_exists('ft_entities')) return [];
     return array_map(fn($r) => (int)$r['id'], rows("SELECT id FROM ft_entities WHERE type = 'quest' AND is_new = 1 AND internal = 0 ORDER BY id"));
+}
+
+/** The quest pages read before record v9 whose series lacks the page's own quest: a step of two quests side by side
+ *  kept the other one. Read again (WOWHEAD_PAGES_SERIES_V) so the series has this quest where it stands. */
+function wowhead_pages_series_again(): array
+{
+    if (!table_exists('ft_source_answers')) return [];
+    return array_map(fn($r) => (int)$r['id'], rows("SELECT id FROM ft_source_answers WHERE source = 'wowhead' AND feed = 'page' AND kind = 'quest'"
+        . " AND version < ? AND JSON_EXTRACT(data, '$.chain.series') IS NOT NULL AND NOT JSON_CONTAINS(JSON_EXTRACT(data, '$.chain.series'), '0') ORDER BY id",
+        [WOWHEAD_PAGES_SERIES_V]));
 }
 
 /** Of $ids, the quests whose page is not held, held from before record v8, or due again. $pages: the quest shelf, brief. */
@@ -1584,6 +1598,7 @@ function wowhead_pages_crawler(array $queue, bool $full = false): string
     // every quest Forever added (wowhead_pages_new_quests): its chain, text, rewards and comments, read again when the
     // tab's copy is older than record v8
     $put('quest', $queue['newQuests'] ?? [], 'gap', WOWHEAD_PAGES_CHAIN_V);
+    $put('quest', $queue['seriesAgain'] ?? [], 'gap', WOWHEAD_PAGES_SERIES_V);
     // creatures and objects whose comments may name a missing giver or ender: before the items, the quests they are for
     // being what the server misses most
     foreach ($queue['comments'] ?? [] as $kind => $ids) $put((string)$kind, (array)$ids, 'gap', WOWHEAD_PAGES_COMMENTS_V);
