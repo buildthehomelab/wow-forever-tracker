@@ -47,9 +47,27 @@ class Compare(unittest.TestCase):
         self.assertNotIn(2, rows)
 
     def test_a_missing_gate_and_a_gate_wowhead_has_not(self):
-        rows, _ = run([1, 2, 3], addon={2: (0, 0, 0, 0), 3: (1, 0, 0, 0)}, pages={2: {'requires': [1]}, 3: {}})
+        rows, _ = run([1, 2, 3, 9], addon={2: (0, 0, 0, 0), 3: (1, 0, 0, 0)}, pages={2: {'requires': [1]}, 3: {'series': [0, 9]}})
         self.assertEqual((rows[2][ISSUES], rows[2][FIX_PREV]), ('prev_missing', 1))
         self.assertEqual((rows[3][ISSUES], rows[3][FIX_PREV]), ('prev_extra', None))   # nothing plain enough to write
+
+    def test_a_page_with_no_chain_says_nothing_of_a_gate(self):
+        rows, _ = run([1, 3], addon={3: (1, 0, 0, 0)}, pages={3: {}})
+        self.assertNotIn(3, rows)
+
+    def test_requires_in_progress_is_a_gate_in_the_log(self):
+        rows, _ = run([1, 2], addon={2: (-1, 0, 0, 0)}, pages={2: {'requires-in-progress': [1]}})
+        self.assertNotIn(2, rows)
+        rows, _ = run([1, 2], addon={2: (0, 0, 0, 0)}, pages={2: {'requires-in-progress': [1]}})
+        self.assertEqual((rows[2][ISSUES], rows[2][FIX_PREV]), ('prev_missing', -1))
+        rows, _ = run([1, 2], addon={2: (1, 0, 0, 0)}, pages={2: {'requires-in-progress': [1]}})   # done, not in the log
+        self.assertEqual(rows[2][FIX_PREV], -1)
+
+    def test_unlocks_is_what_it_opens_and_storyline_is_not_its_chain(self):
+        wh = questchain.wowhead_chain(1, {'unlocks': [2], 'unlocks-on-accept': [3], 'storyline': [4]})
+        self.assertEqual((wh['opens'], wh['requires']), ({2, 3}, set()))
+        rows, _ = run([1, 2], addon={1: (0, 2, 0, 0)}, pages={1: {'unlocks': [2]}})
+        self.assertNotIn(1, rows)
 
     def test_no_fix_without_an_addon_row_or_with_a_choice(self):
         rows, _ = run([1, 2, 3], pages={2: {'requires': [1]}})
@@ -76,7 +94,7 @@ class Compare(unittest.TestCase):
         self.assertEqual(rows[2][ISSUES], 'starter_not_spawned')
         self.assertEqual(rows[3][ISSUES], 'start_item_no_source')
         self.assertNotIn(4, rows)
-        rows, _ = run([1], starters={}, visible=set())   # a quest Wowhead has no page of: hidden, no finding
+        rows, _ = run([1], starters={}, visible=set())   # a quest Wowhead names no starter for: no finding
         self.assertNotIn(1, rows)
 
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The quest chain check says less that is not a gap.** A quest with no starter is a finding only where its Wowhead
+  page names one (237 → about 15: the rest were placeholders and hidden tracking quests). A gate the server has and
+  Wowhead does not name is a finding only where the page shows some chain (most Forever pages show none). Wowhead's
+  "Unlocks" and "Unlocks On Accept" count as what a quest opens, and "Requires In Progress" as a quest to have in the
+  log (the card writes it below 0).
 - **Quest pages keep their chain, and a check compares it with the server.** The crawler (record version 8) now keeps
   what a quest page's infobox says of the quests around it: its series, "Requires", "Requires Any", "Disables" and
   breadcrumbs. Every quest Forever added is queued again until its page is held with it. The analysis writes

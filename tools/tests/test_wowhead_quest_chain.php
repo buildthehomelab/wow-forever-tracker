@@ -15,6 +15,8 @@ check(!isset(wowhead_pages_clean(['chain' => ['requires' => ['a name']]] + $reco
 $facts = wowhead_pages_chain_facts([$clean]);
 check($facts === [[94887, 94885, 'prev'], [94887, 94890, 'next'], [94887, 94880, 'requires'], [94887, 5, 'any'], [94887, 6, 'any'], [94887, 94886, 'disables'], [94887, 94899, 'breadcrumb']],
     'the chain as facts: the series around it, what it requires, closes and leads to; a heading of no meaning is left out');
+check(wowhead_pages_chain_facts([['id' => 1, 'chain' => ['requires-in-progress' => [2], 'unlocks' => [3], 'unlocks-on-accept' => [4], 'storyline' => [5]]]])
+    === [[1, 2, 'in_log'], [1, 3, 'opens'], [1, 4, 'opens']], 'In Progress is a quest in the log, Unlocks what it opens, Storyline not its chain');
 check(wowhead_pages_chain_facts([['id' => 1, 'chain' => ['series' => [2, 3]]], ['id' => 2]]) === [], 'a series without the page\'s own quest, a page without a chain: nothing');
 $snapshot = snapshot_facts(['quest_chain' => $facts]);
 check(isset($snapshot['quest_chain|-|94887|94880']) && count($snapshot) === 7, 'the snapshot keeps them as facts of their own');

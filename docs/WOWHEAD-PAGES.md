@@ -372,20 +372,24 @@ the box that links quests, under its own words as a key ("Requires" → `require
 with 0 for the page's own quest); the whole page in the answers table holds them with their headings
 (`whole.chain: {key: {title, quests}}`). The Wowhead import keeps them as the snapshot's `quest_chain` facts
 (`ft_source_facts`: entity the quest, target the other quest, `extra` `[quest, other, how]`, how one of `requires`,
-`any`, `disables`, `breadcrumb`, `opens`, `prev`, `next`).
+`any`, `in_log` ("Requires In Progress"), `disables`, `breadcrumb`, `opens` ("Unlocks", "Unlocks On Accept"), `prev`,
+`next`). "Storyline", the zone's story Wowhead shows on some pages, is kept in the record but is not the quest's chain.
 
 **Read again.** Every quest Forever added that players see (`ft_entities`: new, not internal) is queued, tier `gap`,
 until its page is held from record v8 or later; then again when due (`[wowhead] refresh_days`). So are the gap quests.
 
 **The check.** The analysis compares the chain with `quest_template_addon` (tools/ft/questchain.py, tools/tracker.py
 `quest_chain_checks`) and writes `ft_quest_chain_checks`, shown on The Forge › Checks › Quest chains: a quest that
-waits for another quest than Wowhead's (`prev`), for none Wowhead names (`prev_extra`), for nothing where Wowhead
+waits for another quest than Wowhead's (`prev`), for none Wowhead names (`prev_extra`, only where the page shows some
+chain: most Forever pages show none, which says nothing of a gate), for nothing where Wowhead
 requires one (`prev_missing`), for a quest only an item starts (`prev_item_started`); a NextQuestID, exclusive group or
-breadcrumb that differs; and the quests nobody can start: no creature, object or item starts them (`no_starter`, among
-the quests Wowhead has a page of), their starters stand nowhere (`starter_not_spawned`), their start item drops
+breadcrumb that differs; and the quests nobody can start: no creature, object or item starts them (`no_starter`, only
+where the page's Quick Facts name a Start: a quest neither side gives a starter is a placeholder, a hidden tracking
+quest or one a script or spell gives), their starters stand nowhere (`starter_not_spawned`), their start item drops
 nowhere and no vendor or quest gives it (`start_item_no_source`), or drops at under 2% at best (`start_item_rare`).
 Where Wowhead requires exactly one quest, or names the one quest a breadcrumb leads to, and the quest has a
-`quest_template_addon` row, the Wowhead import card sets `PrevQuestID` / `BreadcrumbForQuestId` to it; the rest is a
+`quest_template_addon` row, the Wowhead import card sets `PrevQuestID` (below 0 for "Requires In Progress") /
+`BreadcrumbForQuestId` to it; the rest is a
 report. A page read before v8 is checked for its starter only.
 
 ## The pace

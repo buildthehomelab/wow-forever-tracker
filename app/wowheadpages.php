@@ -864,7 +864,8 @@ function wowhead_pages_card(string $source, array $ev, string $date, string $fil
 
 /**
  * Each quest page's chain (crawler v8, record 'chain': {heading key: [quest...]}) as rows [quest, other quest, how]:
- * how is 'requires', 'any' (one of them), 'disables' (exclusive), 'breadcrumb' (this quest leads to it), 'opens', or
+ * how is 'requires', 'any' (one of them), 'in_log' (Requires In Progress), 'disables' (exclusive), 'breadcrumb' (this
+ * quest leads to it), 'opens' (Unlocks), or
  * 'prev' / 'next' (the steps around it in its series). Kept as the snapshot's 'quest_chain' facts (ft_source_facts).
  */
 function wowhead_pages_chain_facts(iterable $quests): array
@@ -885,9 +886,11 @@ function wowhead_pages_chain_facts(iterable $quests): array
                 continue;
             }
             $words = str_replace('quick-', '', (string)$key);
+            // as tools/ft/questchain.py wowhead_chain reads them; "Storyline" (the zone's story) is not the quest's chain
             $how = str_contains($words, 'breadcrumb') ? 'breadcrumb'
+                : (preg_match('/requires.*progress/', $words) ? 'in_log'
                 : (preg_match('/requires|prerequisite|previous/', $words) ? (preg_match('/any|one/', $words) ? 'any' : 'requires')
-                : (preg_match('/disables|exclusive|closes/', $words) ? 'disables' : (preg_match('/opens|enables|leads/', $words) ? 'opens' : null)));
+                : (preg_match('/disables|exclusive|closes/', $words) ? 'disables' : (preg_match('/opens|enables|leads|unlocks/', $words) ? 'opens' : null))));
             if ($how === null) continue;
             foreach ($ids as $other) if ($other > 0 && $other !== $quest) $out[] = [$quest, $other, $how];
         }
@@ -898,6 +901,7 @@ function wowhead_pages_chain_facts(iterable $quests): array
 /**
  * The quest chain check's fixes as "set" operations (tools/tracker.py quest_chain_checks, ft_quest_chain_checks): a
  * quest's PrevQuestID where its Wowhead page requires exactly one quest and the server waits for another (or none),
+ * below 0 when the page's "Requires In Progress" names it (a quest to have in the log),
  * its BreadcrumbForQuestId where the page names the one quest it leads to. Only quests with a quest_template_addon row
  * are named there; the rest of the findings are a report (The Forge › Checks). Checked as a quest refresh is.
  */
