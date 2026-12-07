@@ -351,7 +351,7 @@ atlasloot_watch() {
 }
 atlasloot_watch &
 
-# QuestieDB (its drops, docs/SOURCES.md): every FT_QUESTIE_EVERY_HOURS (0 = never) its newest release is checked and,
+# QuestieDB (its drops, docs/SOURCES.md): every FT_QUESTIE_EVERY_HOURS (0 = never) its master branch's newest commit is checked and,
 # when it is new, imported as a card (applied as every card is, [imports] auto_apply). Exit 3: an analysis or another
 # QuestieDB import is running, checked again in 15 minutes.
 questie_watch() {

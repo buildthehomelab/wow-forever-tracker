@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **QuestieDB follows its master branch, not its releases.** Its Forever fixes land on master days before a release
+  tags them (8 commits waited on 2026-12-07, today's quest fixes among them). The Questie import, `world pin questie` and
+  the locator now take the newest commit of master; `[questie] commit` / `FT_QUESTIE_COMMIT` still pins one. The
+  container's check (`FT_QUESTIE_EVERY_HOURS`) makes a card when master has a new commit.
 - **The quest chain check reads every quest of a series step, and only this character's.** A series step can hold two
   or more quests side by side, often the same quest for other races or classes; the crawler (record version 10) keeps
   all of them as `series-steps`, and the check takes any quest of the step before as a right gate and a quest beside it
