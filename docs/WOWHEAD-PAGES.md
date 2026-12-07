@@ -377,6 +377,9 @@ with 0 for the page's own quest); the whole page in the answers table holds them
 
 **Read again.** Every quest Forever added that players see (`ft_entities`: new, not internal) is queued, tier `gap`,
 until its page is held from record v8 or later; then again when due (`[wowhead] refresh_days`). So are the gap quests.
+A series step can hold two quests side by side; the page's own one, in bold, stands for the step (record v9: before
+it the step kept the other quest, and the series lacked the page's own). The pages read before v9 whose series lacks
+their own quest are queued again, tier `gap`.
 
 **The check.** The analysis compares the chain with `quest_template_addon` (tools/ft/questchain.py, tools/tracker.py
 `quest_chain_checks`) and writes `ft_quest_chain_checks`, shown on The Forge › Checks › Quest chains: a quest that

@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = 8;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text; 8: a quest's chain)
+  const VERSION = 9;                 // of what a page record holds: raise it when extract() keeps more (2: model; 3: full; 4: comment links; 5: comments whole; 6: kill reputation; 7: a guide's text; 8: a quest's chain; 9: a series step of two quests side by side)
   const SKIPPED = Symbol('expression');
   // tabs that hold what users wrote or uploaded, never game data
   const NOT_DATA = new Set(['comment', 'screenshot', 'video', 'commentpreview', 'replypreview', 'guide', 'forumpost', 'topic', 'user']);
@@ -332,9 +332,10 @@
     const end = fragment.indexOf('</table>', open.index);
     const out = [];
     for (const row of fragment.slice(open.index + open[0].length, end < 0 ? undefined : end).split(/<tr\b/i).slice(1)) {
+      // a step may hold two quests side by side (either one, or both): the page's own one, in bold, stands for it
+      if (/<b\b/i.test(row)) { out.push(0); continue; }
       const link = /quest=(\d+)/.exec(row);
       if (link) out.push(Number(link[1]));
-      else if (/<b\b/i.test(row)) out.push(0);
     }
     return out;
   }

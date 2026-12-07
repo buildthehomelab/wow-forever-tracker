@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A series step of two quests side by side keeps the page's own quest.** 93 of 797 quest pages with a series lacked
+  their own quest: Wowhead puts parallel quests in one step, and the crawler kept the first link of it. The crawler
+  (record version 9) keeps the page's own quest for its step, and those pages are read again.
 - **The quest chain check says less that is not a gap.** A quest with no starter is a finding only where its Wowhead
   page names one (237 → about 15: the rest were placeholders and hidden tracking quests). A gate the server has and
   Wowhead does not name is a finding only where the page shows some chain (most Forever pages show none). Wowhead's

@@ -125,6 +125,13 @@ test('a quest series: the quests before and after, 0 for the page itself', () =>
   assert.deepEqual(tip, ['Consumable']);
 });
 
+test('a series step of two quests side by side: the page\'s own one stands for it', () => {
+  const rows = crawler.seriesRows('<table class="series"><tr><th>1.</th><td><div><a href="/forever/quest=97246/a">A</a></div></td></tr>'
+    + '<tr><th>2.</th><td><div><a href="/forever/quest=97220/b">B</a></div><div><b>Favorite Food</b></div></td></tr>'
+    + '<tr><th>3.</th><td><div><a href="/forever/quest=97222/c">C</a></div></td></tr></table>');
+  assert.deepEqual(rows, [97246, 0, 97222]);
+});
+
 test('a quest chain: the series table in HTML, and every heading of the infobox that links quests', () => {
   const box = '<table class="infobox"><tr><th id="infobox-quick-facts">Quick Facts</th></tr><tr><td><div id="infobox-contents-0"></div></td></tr>'
     + '<tr><th>Series</th></tr><tr><td><div class="infobox-spacer"></div><table class="series">'
@@ -140,7 +147,7 @@ test('a quest chain: the series table in HTML, and every heading of the infobox 
   assert.deepEqual(record.series, [94885, 0, 94890]);
   assert.deepEqual(record.chain, { series: [94885, 0, 94890], 'requires-any': [94880, 94881], disables: [94886], 'quick-breadcrumb-for': [94899], breadcrumb: [94899] });
   assert.equal(record.full.chain['requires-any'].title, 'Requires Any');
-  assert.equal(record.v, 8);
+  assert.equal(record.v, 9);
   // a page without any of it keeps no chain; the series in markup still counts
   const plain = crawler.extract('quest', 5, '<script>var g_pageInfo = {type: 5, typeId: 5};</script> wowhead ' + 'x'.repeat(6000), 200, '');
   assert.equal(plain.chain, undefined);
