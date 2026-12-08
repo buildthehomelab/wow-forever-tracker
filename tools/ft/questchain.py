@@ -193,9 +193,12 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
                 issues.append('next')
                 notes.append(f'NextQuestID {nxt}, Wowhead ' + (f'has {sorted(series_next)} after it' if series_next else 'names no quest after it'))
             members = groups.get(group, set()) - {quest} if group > 0 else set()
-            if wh['disables'] and wh['disables'] != members:
+            # Wowhead's Disables names the other faction's copies too: only quests the server has and this quest's
+            # character may take count
+            closes = {q for q in wh['disables'] if q in quests and same_player(players, quest, q)}
+            if closes and closes != members:
                 issues.append('exclusive')
-                notes.append(f'ExclusiveGroup {group} ({sorted(members)}), Wowhead closes {sorted(wh["disables"])}')
+                notes.append(f'ExclusiveGroup {group} ({sorted(members)}), Wowhead closes {sorted(closes)}')
             if wh['breadcrumb'] and crumb not in wh['breadcrumb']:
                 issues.append('breadcrumb')
                 notes.append(f'BreadcrumbForQuestId {crumb}, Wowhead: a breadcrumb for {sorted(wh["breadcrumb"])}')

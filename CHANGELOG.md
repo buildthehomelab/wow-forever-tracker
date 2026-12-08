@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fewer false exclusive-group findings.** Wowhead's "Disables" names the other faction's copies of battleground
+  quests (Warsong Gulch and Arathi Basin marks); only quests the server has and the same character may take count now.
 - **A gate the server keeps on the quest before counts.** A quest another quest's NextQuestID opens (with a negative
   ExclusiveGroup, once the whole group is done) is gated: no `prev_missing`, and the card no longer offers a
   PrevQuestID for it (Milly Osworth, which 33 and 18 open, was offered 33).

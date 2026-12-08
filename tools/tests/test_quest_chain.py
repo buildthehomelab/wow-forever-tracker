@@ -63,6 +63,22 @@ class SeriesSteps(unittest.TestCase):
 
 
 class Compare(unittest.TestCase):
+    def test_a_next_quest_only_its_own_page_can_deny(self):
+        # A Donation of Wool: the turn-ins of a group open the same quest; their own pages name nothing after them
+        rows, _ = run([7791, 7793, 7795], addon={7791: (0, 7795, -7791, 0), 7793: (0, 7795, -7791, 0)}, pages={7791: {}, 7793: {'requires': [5]}})
+        self.assertNotIn(7791, rows)
+        self.assertNotIn('next', rows[7793][ISSUES])   # its own requirement is another matter
+        # the opened quest's page, read with a chain that does not name it: a finding
+        rows, _ = run([1, 2, 3], addon={1: (0, 2, 0, 0)}, pages={1: {'requires': [3]}, 2: {'requires': [3]}})
+        self.assertIn('next', rows[1][ISSUES])
+
+    def test_disables_of_the_other_faction_say_nothing(self):
+        # Warsong Gulch marks: Wowhead's Disables names the Horde copies of an Alliance quest's group
+        players = {8372: (1, 0), 8399: (1, 0), 8386: (2, 0), 8404: (2, 0)}
+        rows, _ = run([8372, 8399, 8386, 8404], addon={8372: (0, 0, 8372, 0), 8399: (0, 0, 8372, 0)},
+                      pages={8372: {'disables': [8386, 8399, 8404]}}, players=players)
+        self.assertNotIn(8372, rows)
+
     def test_a_gate_kept_on_the_quest_before_is_a_gate(self):
         # Milly Osworth: 33 and 18 (ExclusiveGroup -18) both name 3903 as their NextQuestID; Wowhead requires 33
         addon = {33: (0, 3903, -18, 0), 18: (0, 3903, -18, 0), 3903: (0, 0, 0, 0)}
