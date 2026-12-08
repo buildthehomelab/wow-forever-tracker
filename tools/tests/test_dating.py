@@ -70,7 +70,9 @@ class Dating(unittest.TestCase):
         blob = cache(2, [(7, ITEM, 1, 1, item('Sword', 5))])
         said, ticks = [], iter(range(0, 1000, 60))
         dating.windows(self.chain, blob, log=said.append, every=60, clock=lambda: next(ticks))
-        self.assertEqual(said[0], 'hotfix windows: table 1 of 1 (Item)')   # a minute passed before the table: one line
+        self.assertIn('hotfix windows: reading the table names of build 2', said)  # a minute between steps: a line each
+        self.assertIn('hotfix windows: table 1 of 1 (Item)', said)
+        self.assertIn('hotfix windows: table 1 of 1 (Item), build 1', said)    # inside one big table too
         quiet = []
         dating.windows(self.chain, blob, log=quiet.append)                       # a quick rebuild: the summary alone
         self.assertEqual(len(quiet), 1)

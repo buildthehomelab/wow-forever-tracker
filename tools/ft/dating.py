@@ -65,8 +65,17 @@ def windows(chain, blob, log=print, every=60, clock=time.monotonic):
         if record.push != -1 and record.status in (hotfixes.VALID, hotfixes.REMOVED):
             wanted.setdefault(record.table, []).append(index)
     found = {index: 'base' for index in range(len(records))}
+    said = clock()
+
+    def tick(text):                 # a line at most every `every` seconds
+        nonlocal said
+        if clock() - said >= every:
+            said = clock()
+            log(text)
+
     names = {}                      # table hash -> table name, from the newest build that has it
     for b in reversed(chain):
+        tick(f'hotfix windows: reading the table names of build {b["build"]}')
         for path in _tables(b['dir']):
             name = os.path.basename(path)[:-4]
             if name in names.values():
@@ -75,11 +84,9 @@ def windows(chain, blob, log=print, every=60, clock=time.monotonic):
                 names[db2.Table(path, name).table_hash] = name
             except (KeyError, ValueError, OSError):
                 continue
-    said = clock()
     for done, (table_hash, indexes) in enumerate(wanted.items()):
-        if clock() - said >= every:
-            said = clock()
-            log(f'hotfix windows: table {done + 1} of {len(wanted)} ({names.get(table_hash, "?")})')
+        where = f'hotfix windows: table {done + 1} of {len(wanted)} ({names.get(table_hash, "?")})'
+        tick(where)
         name = names.get(table_hash)
         if name is None:
             continue
@@ -88,6 +95,7 @@ def windows(chain, blob, log=print, every=60, clock=time.monotonic):
         verdicts = {index: [] for index in indexes}
         seen = {}                   # file sha -> verdicts of the builds before with the same file
         for b in chain:
+            tick(f'{where}, build {b["build"]}')     # a big table takes minutes over every build
             path = _row_key(b['dir'], name)
             if not os.path.isfile(path):
                 for index in indexes:
@@ -100,6 +108,7 @@ def windows(chain, blob, log=print, every=60, clock=time.monotonic):
                 verdicts[index].append(seen[digest].get(index))
         present_somewhere = set()
         for b in chain:
+            tick(f'{where}, build {b["build"]}: its records')
             path = _row_key(b['dir'], name)
             if os.path.isfile(path):
                 present_somewhere |= _ids(path, name)
@@ -248,6 +257,7 @@ def rebuild(chain, notes_days=(), log=print, force=False):
     # the hotfixes it did not bake in may have come while the build before was live. The window goes to the first build
     # of such a run (not the game's first build: the original game's step reads that one with its newest hotfixes).
     raw = found
+    log(f'hotfix windows: writing the caches of {len(chain)} builds')   # hashing every build's tables takes minutes too
     head = _run_heads(chain)
     found = {i: head.get(w, w) for i, w in found.items()}
     base = {i for i, w in found.items() if w == 'base'}
