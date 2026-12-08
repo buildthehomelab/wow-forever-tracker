@@ -764,7 +764,11 @@ def quest_chain_checks(content):
             except ValueError:
                 chain = {}
             pages[quest] = chain if isinstance(chain, dict) else {}
-    found, counts = questchain.compare(set(names), addon, pages, starters, item_starts, item_sources, names, visible & set(names), players)
+    # an original quest given again under a new id (Tier 0.5): the old copy stands nowhere and is no gap
+    from ft.baseline import NEW_FROM
+    replaced = questchain.replaced_copies(set(names), names, starters, players, NEW_FROM['quest'])
+    found, counts = questchain.compare(set(names), addon, pages, starters, item_starts, item_sources, names, visible & set(names), players,
+                                       replaced)
     e = sqlio.escape
     path = os.path.join(DATA, 'quest-chain-checks.sql')
     with open(path, 'w', encoding='utf-8') as f:
@@ -778,7 +782,8 @@ def quest_chain_checks(content):
             f.write('INSERT INTO ft_quest_chain_checks VALUES ' + ','.join('(' + ','.join(e(v) for v in row) + ')' for row in found[chunk:chunk + 500]) + ';\n')
     sqlio.execute_file(path, 'tracker')
     log('quest chain check: ' + (', '.join(f'{k}={v}' for k, v in sorted(counts.items())) or 'nothing found')
-        + f' ({len(pages)} Wowhead pages with their chain, {len(visible)} pages naming a starter)')
+        + f' ({len(pages)} Wowhead pages with their chain, {len(visible)} pages naming a starter;'
+        f' {len(replaced)} original quests a later copy gives again left out)')
 
 
 def class_stat_checks():

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **The quest chain check leaves out original quests given again under a new id.** Live Forever runs Tier 0.5
+  through the 841xx quests of Deliana 230319 and Mokvar 230317; the original copies (8905-9032, Anthion's Parting
+  Words 8951-9022) and their old givers 16013 and 16012 stand nowhere, which the check listed as about 60 quests nobody
+  can start. A quest below the original game's cut-off (60000) whose starters stand nowhere is now left out when a
+  later quest of the same title, for the same character, has starters that stand. The log line counts them.
 - **A long hotfix rebuild is no longer taken for a dead run.** When Blizzard's hotfix cache grows, the analysis's
   first step (the hotfix windows) takes minutes and wrote nothing meanwhile (9 minutes on 2026-12-07, 280,888
   records). The Forge takes a log silent for 10 minutes for a run that died: it showed the run stopped and let a second

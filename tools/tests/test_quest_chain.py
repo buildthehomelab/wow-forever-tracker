@@ -10,9 +10,9 @@ from ft import questchain  # noqa: E402
 ISSUES, FIX_PREV, FIX_CRUMB = 2, 14, 15
 
 
-def run(quests, addon=None, pages=None, starters=None, item_starts=None, item_sources=None, visible=None, players=None):
+def run(quests, addon=None, pages=None, starters=None, item_starts=None, item_sources=None, visible=None, players=None, replaced=None):
     rows, counts = questchain.compare(set(quests), addon or {}, pages or {}, starters if starters is not None else {q: True for q in quests},
-                                      item_starts or {}, item_sources or {}, {}, visible, players)
+                                      item_starts or {}, item_sources or {}, {}, visible, players, replaced)
     return {r[0]: r for r in rows}, counts
 
 
@@ -130,6 +130,24 @@ class Compare(unittest.TestCase):
         self.assertNotIn(4, rows)
         rows, _ = run([1], starters={}, visible=set())   # a quest Wowhead names no starter for: no finding
         self.assertNotIn(1, rows)
+
+
+    def test_an_original_quest_given_again_under_a_new_id_is_no_finding(self):
+        # Tier 0.5: 8905 from the old Deliana (stands nowhere), 84155 the live copy (Deliana 230319 stands)
+        names = {8905: 'An Earnest Proposition', 84155: 'An  earnest proposition', 8913: 'An Earnest Proposition',
+                 8946: 'Proof of Life', 9000: 'Saving the Best for Last'}
+        starters = {8905: False, 84155: True, 8913: False, 8946: False}
+        players = {8905: (8, 1024), 84155: (8, 1024), 8913: (2, 1024), 8946: (0, 0)}
+        found = questchain.replaced_copies(set(names), names, starters, players, 60000)
+        self.assertEqual(found, {8905: 84155})      # 8913 is another character's (orc), 8946 has no live copy
+        players[8913] = (0, 1024)
+        self.assertEqual(questchain.replaced_copies(set(names), names, starters, players, 60000), {8905: 84155, 8913: 84155})
+        starters[8905] = True                       # the old copy still given in the world: both stay
+        self.assertNotIn(8905, questchain.replaced_copies(set(names), names, starters, players, 60000))
+        rows, _ = run([8905, 84155], starters={8905: False, 84155: True}, visible={8905}, replaced={8905: 84155})
+        self.assertNotIn(8905, rows)
+        rows, _ = run([8905, 84155], starters={8905: False, 84155: True}, visible={8905})
+        self.assertEqual(rows[8905][ISSUES], 'starter_not_spawned')
 
 
 if __name__ == '__main__':
