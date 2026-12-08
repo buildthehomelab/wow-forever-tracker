@@ -184,13 +184,18 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
                     if prev and abs(prev) == one:
                         issues.append('prev')
                         notes.append(f'PrevQuestID {prev}, Wowhead requires {one} in progress (in the log)')
-            if nxt and (series_next or not wh['next_all']) and nxt not in series_next and nxt not in wh['beside'] and nxt not in wh['opens'] and not (pages.get(nxt) is not None and quest in _before(nxt, pages[nxt])):
+            # a quest's own page seldom names what it opens: only its series, or the page of the quest it opens (read
+            # with some chain), can say the server's NextQuestID is wrong (a group of turn-ins that opens one quest)
+            if nxt and (series_next or pages.get(nxt)) and (series_next or not wh['next_all']) and nxt not in series_next and nxt not in wh['beside'] and nxt not in wh['opens'] and not (pages.get(nxt) is not None and quest in _before(nxt, pages[nxt])):
                 issues.append('next')
                 notes.append(f'NextQuestID {nxt}, Wowhead ' + (f'has {sorted(series_next)} after it' if series_next else 'names no quest after it'))
             members = groups.get(group, set()) - {quest} if group > 0 else set()
-            if wh['disables'] and wh['disables'] != members:
+            # Wowhead's Disables names the other faction's copies too: only quests the server has and this quest's
+            # character may take count
+            closes = {q for q in wh['disables'] if q in quests and same_player(players, quest, q)}
+            if closes and closes != members:
                 issues.append('exclusive')
-                notes.append(f'ExclusiveGroup {group} ({sorted(members)}), Wowhead closes {sorted(wh["disables"])}')
+                notes.append(f'ExclusiveGroup {group} ({sorted(members)}), Wowhead closes {sorted(closes)}')
             if wh['breadcrumb'] and crumb not in wh['breadcrumb']:
                 issues.append('breadcrumb')
                 notes.append(f'BreadcrumbForQuestId {crumb}, Wowhead: a breadcrumb for {sorted(wh["breadcrumb"])}')

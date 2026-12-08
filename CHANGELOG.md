@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fewer false next-quest and exclusive-group findings.** A quest's own page seldom names the quest it opens, so a
+  NextQuestID is a finding only where its series or the opened quest's own page says otherwise (the cloth donations
+  and turn-in groups were flagged). Wowhead's "Disables" names the other faction's copies of battleground quests; only
+  quests the server has and the same character may take count now.
 - **A gate the server keeps on the quest before counts.** A quest another quest's NextQuestID opens (with a negative
   ExclusiveGroup, once the whole group is done) is gated: no `prev_missing`, and the card no longer offers a
   PrevQuestID for it (Milly Osworth, which 33 and 18 open, was offered 33).
