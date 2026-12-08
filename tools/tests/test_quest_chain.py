@@ -143,6 +143,12 @@ class Compare(unittest.TestCase):
                       pages={1: {'series': [0, 2], 'disables': [4, 5]}, 3: {}, 5: {'quick-breadcrumb-for': [2]}})
         self.assertEqual(rows[1][ISSUES], 'next,exclusive')
         self.assertEqual((rows[5][ISSUES], rows[5][FIX_CRUMB]), ('breadcrumb', 2))
+        # Wowhead silent on both sides (nothing after this one, nothing before the next): the server's own gate
+        rows, _ = run([1, 3], addon={1: (0, 3, 0, 0)}, pages={1: {}, 3: {}})
+        self.assertNotIn(1, rows)
+        # nothing after this one, but the next one's page names another quest before it: a finding
+        rows, _ = run([1, 2, 3], addon={1: (0, 3, 0, 0)}, pages={1: {}, 3: {'requires': [2]}})
+        self.assertEqual(rows[1][ISSUES], 'next')
         # the quest NextQuestID names says this one comes before it: no finding
         rows, _ = run([1, 3], addon={1: (0, 3, 0, 0)}, pages={1: {}, 3: {'requires': [1]}})
         self.assertNotIn(1, rows)

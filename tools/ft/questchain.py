@@ -184,9 +184,12 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
                     if prev and abs(prev) == one:
                         issues.append('prev')
                         notes.append(f'PrevQuestID {prev}, Wowhead requires {one} in progress (in the log)')
-            # a quest's own page seldom names what it opens: only its series, or the page of the quest it opens (read
-            # with some chain), can say the server's NextQuestID is wrong (a group of turn-ins that opens one quest)
-            if nxt and (series_next or pages.get(nxt)) and (series_next or not wh['next_all']) and nxt not in series_next and nxt not in wh['beside'] and nxt not in wh['opens'] and not (pages.get(nxt) is not None and quest in _before(nxt, pages[nxt])):
+            # the quest NextQuestID opens: what its page says comes before it (None: no page read)
+            next_before = _before(nxt, pages[nxt]) if nxt and pages.get(nxt) is not None else None
+            # a gate Wowhead says nothing of on either side (no quest after this one, none before that one: the cloth
+            # donations, the war effort turn-ins) is the server's own and no finding
+            spoken = series_next or (not wh['next_all'] and next_before)
+            if nxt and spoken and nxt not in series_next and nxt not in wh['beside'] and nxt not in wh['opens'] and quest not in (next_before or ()):
                 issues.append('next')
                 notes.append(f'NextQuestID {nxt}, Wowhead ' + (f'has {sorted(series_next)} after it' if series_next else 'names no quest after it'))
             members = groups.get(group, set()) - {quest} if group > 0 else set()

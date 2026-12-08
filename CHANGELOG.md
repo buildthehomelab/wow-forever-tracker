@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- **Fewer false next-quest and exclusive-group findings.** A quest's own page seldom names the quest it opens, so a
-  NextQuestID is a finding only where its series or the opened quest's own page says otherwise (the cloth donations
-  and turn-in groups were flagged). Wowhead's "Disables" names the other faction's copies of battleground quests; only
-  quests the server has and the same character may take count now.
+- **Fewer false exclusive-group findings.** Wowhead's "Disables" names the other faction's copies of battleground
+  quests (Warsong Gulch and Arathi Basin marks); only quests the server has and the same character may take count now.
 - **A gate the server keeps on the quest before counts.** A quest another quest's NextQuestID opens (with a negative
   ExclusiveGroup, once the whole group is done) is gated: no `prev_missing`, and the card no longer offers a
   PrevQuestID for it (Milly Osworth, which 33 and 18 open, was offered 33).
+- **The quest chain check no longer flags a NextQuestID Wowhead says nothing of.** A gate Wowhead shows on neither
+  side (no quest after this one on its page, none before the quest it opens) is the server's own Classic gate: the
+  cloth donations (wool, silk and mageweave open runecloth), the Sparklematic and the war effort turn-ins. They made
+  most of the 47 `next` findings on 2026-12-07. A NextQuestID is now a finding only when Wowhead names a quest after
+  this one, or the opened quest's page names another quest before it.
 - **The hotfix rebuild's progress lines come inside a table too.** With #299 the line came only between tables, and
   one big table over 35 builds kept the log silent past 10 minutes all the same (2026-12-07, 288,851 records). The
   line now also comes from inside a table (`…(ItemSparse), build 71309`), while the table names are read, and before
