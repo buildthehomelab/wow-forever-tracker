@@ -90,7 +90,31 @@ def same_player(players, a, b):
     return _overlap(ra, rb) and _overlap(ca, cb)
 
 
-def compare(quests, addon, pages, starters, item_starts, item_sources, names=None, visible=None, players=None):
+def replaced_copies(quests, names, starters, players, new_from):
+    """{original quest: its later copy} for the original game's quests given again under a new id: a quest below
+    `new_from` (the original game's ids, baseline.NEW_FROM['quest']) whose starters stand nowhere, while a quest at or
+    above it with the same title, that the same character may take, has starters that stand in the world. The copies
+    may be Classic Era's own (1.15) as well as Forever's. Live Forever runs Tier 0.5 through such copies
+    (84155-84215 from Deliana 230319 and Mokvar 230317; 8905-9032 from the old Deliana 16013 and Mokvar 16012 stand
+    nowhere): the Classic quest is no gap, and nothing about its chain matters.
+
+    quests: the server's quest ids. names: {quest: title}. starters: {quest: spawned} as compare() takes it. players:
+    {quest: (races, classes)}."""
+    title = lambda q: ' '.join(str(names.get(q) or '').lower().split())
+    live = {}
+    for q in quests:
+        if q >= new_from and starters.get(q) and title(q):
+            live.setdefault(title(q), []).append(q)
+    out = {}
+    for q in quests:
+        if q < new_from and not starters.get(q) and title(q):
+            copies = [c for c in live.get(title(q), ()) if same_player(players, q, c)]
+            if copies:
+                out[q] = min(copies)
+    return out
+
+
+def compare(quests, addon, pages, starters, item_starts, item_sources, names=None, visible=None, players=None, replaced=None):
     """The findings: a row a quest, (quest, name, issues, prev, next, group, breadcrumb, wh_requires, wh_series_prev,
     wh_series_next, wh_disables, wh_breadcrumb, start_items, item_chance, fix_prev, fix_breadcrumb, note).
 
@@ -102,6 +126,7 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
     names who starts them: a quest nobody starts is a finding only among them (the server and Wowhead keep many that
     scripts, spells or nothing give, placeholders and hidden tracking quests among them). players: {quest: (races,
     classes)} (AllowableRaces, AllowableClasses): a series step's quest another character takes says nothing.
+    replaced: {quest: its Forever copy} (replaced_copies): left out, no finding.
     """
     names = names or {}
     players = players or {}
@@ -112,7 +137,10 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
     item_started_only = {q for q in item_starts if q not in starters}
     counts = {}
     out = []
+    replaced = replaced or {}
     for quest in sorted(quests):
+        if quest in replaced:
+            continue
         prev, nxt, group, crumb = addon.get(quest, (0, 0, 0, 0))
         has_row = quest in addon
         page = pages.get(quest)
