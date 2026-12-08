@@ -63,6 +63,15 @@ class SeriesSteps(unittest.TestCase):
 
 
 class Compare(unittest.TestCase):
+    def test_a_gate_kept_on_the_quest_before_is_a_gate(self):
+        # Milly Osworth: 33 and 18 (ExclusiveGroup -18) both name 3903 as their NextQuestID; Wowhead requires 33
+        addon = {33: (0, 3903, -18, 0), 18: (0, 3903, -18, 0), 3903: (0, 0, 0, 0)}
+        rows, _ = run([18, 33, 3903], addon=addon, pages={3903: {'requires': [33]}})
+        self.assertNotIn(3903, rows)
+        # a quest in the log is no NextQuestID gate: that one is still written
+        rows, _ = run([1, 2], addon={1: (0, 2, 0, 0), 2: (0, 0, 0, 0)}, pages={2: {'requires-in-progress': [1]}})
+        self.assertEqual(rows[2][FIX_PREV], -1)
+
     def test_a_gate_wowhead_does_not_name(self):
         # Saving Marshal Ryan: the server waits for a quest only a rare item starts; Wowhead requires another
         rows, counts = run([94885, 94887, 94880], addon={94887: (94885, 0, 0, 0), 94885: (0, 0, 0, 0)},

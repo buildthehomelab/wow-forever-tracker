@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A gate the server keeps on the quest before counts.** A quest another quest's NextQuestID opens (with a negative
+  ExclusiveGroup, once the whole group is done) is gated: no `prev_missing`, and the card no longer offers a
+  PrevQuestID for it (Milly Osworth, which 33 and 18 open, was offered 33).
 - **The quest chain check leaves out original quests given again under a new id.** Live Forever runs Tier 0.5
   through the 841xx quests of Deliana 230319 and Mokvar 230317; the original copies (8905-9032, Anthion's Parting
   Words 8951-9022) and their old givers 16013 and 16012 stand nowhere, which the check listed as about 60 quests nobody

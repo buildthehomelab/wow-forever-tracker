@@ -134,6 +134,12 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
     for q, row in addon.items():
         if row[2]:
             groups.setdefault(row[2], set()).add(q)
+    # a gate the server keeps on the quest before: its NextQuestID opens this one (with a negative ExclusiveGroup,
+    # once every quest of the group is done: each names this one as its NextQuestID)
+    opened_by = {}
+    for q, row in addon.items():
+        if row[1] > 0:
+            opened_by.setdefault(row[1], set()).add(q)
     item_started_only = {q for q in item_starts if q not in starters}
     counts = {}
     out = []
@@ -163,7 +169,7 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
                 if wanted or (page and not (wh['prev_all'] - series_prev)):
                     issues.append('prev' if wanted else 'prev_extra')
                     notes.append(f'PrevQuestID {prev}, Wowhead ' + (f'requires {sorted(wanted)}' if wanted else 'names no quest before it'))
-            elif not prev and wanted:
+            elif not prev and wanted and not (opened_by.get(quest, set()) & (wanted - wh['in_log'])):
                 issues.append('prev_missing')
                 notes.append(f'no PrevQuestID, Wowhead ' + (f'requires {sorted(explicit)}' if explicit else f'has {sorted(series_prev)} before it in its series'))
             plain = wh['requires'] | wh['in_log']
@@ -172,7 +178,8 @@ def compare(quests, addon, pages, starters, item_starts, item_sources, names=Non
                 # below 0: to have in the log. A server that waits for it in the log where Wowhead only says
                 # "Requires" is left as it is; one that waits for it done where Wowhead says "In Progress" is not
                 want = -one if wh['in_log'] else one
-                if (prev != want) if wh['in_log'] else (abs(prev) != one):
+                gated = not wh['in_log'] and one in opened_by.get(quest, set())   # the quest before opens it already
+                if not gated and ((prev != want) if wh['in_log'] else (abs(prev) != one)):
                     fix_prev = want
                     if prev and abs(prev) == one:
                         issues.append('prev')
