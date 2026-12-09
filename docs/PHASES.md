@@ -14,7 +14,7 @@ It stays out of the coverage figures and the work list, but you can still browse
 ```json
 {
  "phases": [
-  {"key": "first-raids", "name": "First raids", "opens": "2026-12-09", "maps": ["Onyxia's Lair", "Hyjal Summit", "Barrow Deeps"]},
+  {"key": "first-raids", "name": "First raids", "opens": "2026-12-09", "maps": ["Onyxia's Lair", "Hyjal Summit", "The Barrow Deeps"]},
   {"key": "later-raids", "name": "Later raids", "opens": null, "maps": ["Molten Core", "Blackwing Lair", "..."]}
  ]
 }
