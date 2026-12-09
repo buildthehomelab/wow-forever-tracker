@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The Barrow Deeps joins the First raids phase.** The phase file named it "Barrow Deeps" while the client calls
+  it "The Barrow Deeps", so the raid matched nothing and showed no phase. It is named as the client names it, and
+  both new raids are listed by map id too (2981 Hyjal Summit, 3052 The Barrow Deeps).
 - **Fewer false exclusive-group findings.** Wowhead's "Disables" names the other faction's copies of battleground
   quests (Warsong Gulch and Arathi Basin marks); only quests the server has and the same character may take count now.
 - **A gate the server keeps on the quest before counts.** A quest another quest's NextQuestID opens (with a negative

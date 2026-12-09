@@ -5,8 +5,8 @@
    "key": "first-raids",
    "name": "First raids",
    "opens": "2026-12-09",
-   "source": "Blizzard's raid preview: Barrow Deeps, Hyjal Summit and Onyxia's Lair open five weeks after launch. Map 3002: a raid the client keeps encrypted (no Map row, two raid encounters), so one of the two new raids. Quests: The Forging of Quel'Serrar, given in Dire Maul, whose blade only Onyxia's breath tempers (2026-11-18). The follow-ups of the Head of Onyxia turn-ins (For All To See, Celebrating Good Times, The Journey Has Just Begun), whose givers stand in the open world (2026-11-19)",
-   "maps": ["Onyxia's Lair", "Hyjal Summit", "Barrow Deeps", 3002],
+   "source": "Blizzard's raid preview: Barrow Deeps, Hyjal Summit and Onyxia's Lair open five weeks after launch. Map 3002: a raid the client keeps encrypted (no Map row, two raid encounters), so one of the two new raids. Maps 2981 (Hyjal Summit) and 3052 (The Barrow Deeps): the client names the second \"The Barrow Deeps\", so \"Barrow Deeps\" matched nothing and left it untagged; both by id too (2026-12-09). Quests: The Forging of Quel'Serrar, given in Dire Maul, whose blade only Onyxia's breath tempers (2026-11-18). The follow-ups of the Head of Onyxia turn-ins (For All To See, Celebrating Good Times, The Journey Has Just Begun), whose givers stand in the open world (2026-11-19)",
+   "maps": ["Onyxia's Lair", "Hyjal Summit", "The Barrow Deeps", 2981, 3052, 3002],
    "quests": [7491, 7493, 7496, 7497, 7509]
   },
   {
