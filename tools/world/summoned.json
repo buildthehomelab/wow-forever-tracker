@@ -1,6 +1,6 @@
 {
 "source": "TrinityCore C++ scripts (src/server/scripts): entries a script summons",
-"commit": "5a826ce0b2",
+"commit": "b36369c2a0",
 "creatures": {
 "68": "Custom/Classic/eastern_kingdoms/classic_stormwind_rendezvous.cpp",
 "412": "Custom/Classic/eastern_kingdoms/classic_duskwood.cpp",
@@ -39,6 +39,7 @@
 "3636": "Custom/Classic/instances/wailing_caverns/classic_wailing_caverns.cpp",
 "3654": "Custom/Classic/instances/wailing_caverns/classic_wailing_caverns.cpp",
 "3694": "Custom/Classic/kalimdor/classic_darkshore.cpp",
+"3695": "Custom/Classic/kalimdor/classic_darkshore.cpp",
 "3711": "Kalimdor/zone_ashenvale.cpp",
 "3712": "Kalimdor/zone_ashenvale.cpp",
 "3713": "Kalimdor/zone_ashenvale.cpp",
@@ -169,7 +170,6 @@
 "10441": "EasternKingdoms/Stratholme/instance_stratholme.cpp",
 "10506": "Custom/Classic/instances/scholomance/classic_instance_scholomance.cpp",
 "10516": "Custom/Classic/instances/stratholme/classic_instance_stratholme.cpp",
-"10577": "Custom/Classic/instances/stratholme/classic_boss_nerubenkan.cpp",
 "10584": "Custom/Classic/instances/blackrock_spire/classic_boss_urok.cpp",
 "10601": "Custom/Classic/instances/blackrock_spire/classic_boss_urok.cpp",
 "10602": "Custom/Classic/instances/blackrock_spire/classic_boss_urok.cpp",
@@ -178,10 +178,24 @@
 "10808": "Custom/Classic/instances/stratholme/classic_boss_timmy_the_cruel.cpp",
 "10812": "Custom/Classic/instances/stratholme/classic_boss_dathrohan_balnazzar.cpp",
 "10813": "Custom/Classic/instances/stratholme/classic_boss_dathrohan_balnazzar.cpp",
-"10876": "Custom/Classic/instances/stratholme/classic_boss_nerubenkan.cpp",
+"10936": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10937": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10938": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10939": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10944": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10945": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10946": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10948": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10949": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10950": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10951": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10952": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10953": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
+"10954": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
 "11018": "Custom/Classic/kalimdor/classic_felwood.cpp",
 "11030": "Custom/Classic/instances/stratholme/classic_instance_stratholme.cpp",
 "11054": "Custom/Classic/instances/stratholme/classic_boss_cannon_master_willey.cpp",
+"11058": "Custom/Classic/instances/stratholme/classic_instance_stratholme.cpp",
 "11075": "Custom/Classic/eastern_kingdoms/classic_western_plaguelands.cpp",
 "11076": "Custom/Classic/eastern_kingdoms/classic_western_plaguelands.cpp",
 "11077": "Custom/Classic/eastern_kingdoms/classic_western_plaguelands.cpp",
@@ -232,7 +246,6 @@
 "13440": "Battlegrounds/AlteracValley/alterac_valley.cpp",
 "13446": "Battlegrounds/AlteracValley/alterac_valley.cpp",
 "13449": "Battlegrounds/AlteracValley/alterac_valley.cpp",
-"13456": "Custom/Classic/instances/maraudon/classic_boss_noxxion.cpp",
 "13576": "Battlegrounds/AlteracValley/alterac_valley.cpp",
 "13716": "Kalimdor/Maraudon/boss_celebras_the_cursed.cpp",
 "14022": "Custom/Classic/instances/blackwing_lair/classic_instance_blackwing_lair.cpp",
@@ -789,17 +802,28 @@
 "184494": "Shadowlands/SepulcherOfTheFirstOnes/boss_anduin_wrynn.cpp",
 "184520": "Shadowlands/SepulcherOfTheFirstOnes/boss_anduin_wrynn.cpp",
 "184830": "Shadowlands/SepulcherOfTheFirstOnes/boss_anduin_wrynn.cpp",
+"208841": "Custom/Classic/world/classic_legacy_of_valor.cpp",
 "211155": "Battlegrounds/DeephaulRavine/battleground_deephaul_ravine.cpp",
 "211271": "Battlegrounds/DeephaulRavine/battleground_deephaul_ravine.cpp",
 "214690": "Battlegrounds/DeephaulRavine/battleground_deephaul_ravine.cpp",
 "217346": "Battlegrounds/DeephaulRavine/battleground_deephaul_ravine.cpp",
 "237454": "Karesh/EcoDomeAldani/boss_azhiccar.cpp",
-"246890": "Custom/Classic/instances/city_of_dalaran/classic_instance_city_of_dalaran.cpp",
-"247432": "Custom/Classic/instances/blackmaw_hold/classic_instance_blackmaw_hold.cpp",
-"248216": "Custom/Classic/instances/blackmaw_hold/classic_instance_blackmaw_hold.cpp",
+"247032": "Custom/Classic/instances/city_of_dalaran/classic_instance_city_of_dalaran.cpp",
+"249061": "Custom/Classic/instances/blackmaw_hold/classic_instance_blackmaw_hold.cpp",
+"249064": "Custom/Classic/instances/blackmaw_hold/classic_instance_blackmaw_hold.cpp",
+"249065": "Custom/Classic/instances/blackmaw_hold/classic_instance_blackmaw_hold.cpp",
+"250618": "Custom/Classic/instances/ruins_of_lordaeron/classic_instance_ruins_of_lordaeron.cpp",
+"250624": "Custom/Classic/instances/ruins_of_lordaeron/classic_instance_ruins_of_lordaeron.cpp",
+"250626": "Custom/Classic/instances/ruins_of_lordaeron/classic_instance_ruins_of_lordaeron.cpp",
+"250627": "Custom/Classic/instances/ruins_of_lordaeron/classic_instance_ruins_of_lordaeron.cpp",
+"250630": "Custom/Classic/instances/ruins_of_lordaeron/classic_instance_ruins_of_lordaeron.cpp",
+"250631": "Custom/Classic/instances/ruins_of_lordaeron/classic_instance_ruins_of_lordaeron.cpp",
 "252863": "Custom/Classic/world/classic_npcs_special.cpp",
 "252875": "Custom/Classic/world/classic_npcs_special.cpp",
 "252957": "Custom/Classic/world/classic_npcs_special.cpp",
+"254160": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
+"254161": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
+"254472": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
 "255065": "Custom/Classic/instances/city_of_dalaran/classic_instance_city_of_dalaran.cpp",
 "255830": "Custom/Classic/world/classic_npcs_special.cpp",
 "255833": "Custom/Classic/world/classic_npcs_special.cpp",
@@ -808,19 +832,27 @@
 "256617": "Custom/Classic/world/classic_npcs_special.cpp",
 "256620": "Custom/Classic/world/classic_npcs_special.cpp",
 "256621": "Custom/Classic/world/classic_npcs_special.cpp",
+"256654": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
+"256746": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
 "257862": "Custom/Classic/world/classic_npcs_special.cpp",
 "257866": "Custom/Classic/world/classic_npcs_special.cpp",
-"257885": "Custom/Classic/instances/kroldok_stronghold/classic_instance_kroldok_stronghold.cpp",
 "261809": "Custom/Classic/instances/shapers_terrace/classic_instance_shapers_terrace.cpp",
 "261974": "Custom/Classic/instances/shapers_terrace/classic_instance_shapers_terrace.cpp",
 "262081": "Custom/Classic/instances/shapers_terrace/classic_instance_shapers_terrace.cpp",
 "262297": "Custom/Classic/instances/shapers_terrace/classic_instance_shapers_terrace.cpp",
+"263886": "Custom/Classic/instances/the_drowned_city/classic_instance_the_drowned_city.cpp",
+"263934": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
 "264712": "Custom/Classic/world/classic_npcs_special.cpp",
 "264713": "Custom/Classic/world/classic_npcs_special.cpp",
-"268878": "Custom/Classic/instances/blackmaw_hold/classic_instance_blackmaw_hold.cpp",
+"267197": "Custom/Classic/instances/onyxias_lair/classic_boss_onyxia.cpp",
+"268231": "Custom/Classic/kalimdor/classic_winterspring.cpp",
+"269133": "Custom/Classic/instances/city_of_dalaran/classic_instance_city_of_dalaran.cpp",
 "269185": "Custom/Classic/eastern_kingdoms/classic_loch_modan.cpp",
+"269467": "Custom/Classic/instances/city_of_dalaran/classic_instance_city_of_dalaran.cpp",
+"270765": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp",
 "271181": "Custom/Classic/world/classic_forever_quest_mechanics.cpp",
-"272561": "Custom/Classic/instances/shapers_terrace/classic_instance_shapers_terrace.cpp"
+"272561": "Custom/Classic/instances/shapers_terrace/classic_instance_shapers_terrace.cpp",
+"275929": "Custom/Classic/instances/forever_raids/classic_instance_forever_raids.cpp"
 },
 "objects": {
 "1730": "Custom/Classic/eastern_kingdoms/classic_hillsbrad_foothills.cpp",
@@ -830,6 +862,7 @@
 "148883": "EasternKingdoms/SunkenTemple/instance_sunken_temple.cpp",
 "148937": "EasternKingdoms/SunkenTemple/instance_sunken_temple.cpp",
 "152097": "Custom/Classic/instances/razorfen_downs/classic_razorfen_downs.cpp",
+"153464": "Custom/Classic/instances/stratholme/classic_boss_jarien_and_sothos.cpp",
 "164820": "Custom/Classic/instances/blackrock_depths/classic_blackrock_depths.cpp",
 "164821": "Custom/Classic/instances/blackrock_depths/classic_blackrock_depths.cpp",
 "164822": "Custom/Classic/instances/blackrock_depths/classic_blackrock_depths.cpp",
@@ -2641,6 +2674,54 @@
 "3336": [
 247231
 ],
+"3337": [
+249790
+],
+"3338": [
+250070
+],
+"3339": [
+250080,
+250081,
+261790
+],
+"3340": [
+250071,
+257638
+],
+"3341": [
+249787
+],
+"3342": [
+253861,
+254160,
+254161
+],
+"3343": [
+250074
+],
+"3344": [
+250076
+],
+"3345": [
+250075,
+254472
+],
+"3346": [
+250077
+],
+"3347": [
+250082,
+250083,
+250084,
+250085
+],
+"3348": [
+250078
+],
+"3349": [
+250079
+],
 "3353": [
 250483
 ],
@@ -2715,6 +2796,35 @@
 ],
 "3482": [
 260326
+],
+"3483": [
+259866
+],
+"3484": [
+259907
+],
+"3485": [
+259905,
+259906
+],
+"3486": [
+259904
+],
+"3487": [
+259911
+],
+"3488": [
+259913
+],
+"3489": [
+259902,
+271308
+],
+"3490": [
+259912
+],
+"3491": [
+259867
 ],
 "3493": [
 261306
@@ -2791,11 +2901,36 @@
 ],
 "3644": [
 260808
+],
+"3758": [
+16049,
+16050,
+16051,
+16052,
+16053,
+16054,
+16055,
+16058,
+16059
+],
+"3759": [
+16097,
+16098
+],
+"3760": [
+16101,
+16102
+],
+"3761": [
+16080
 ]
 },
 "credits": {
 "341": "EasternKingdoms/zone_redridge_mountains.cpp",
+"10936": "Custom/Classic/eastern_kingdoms/classic_eastern_plaguelands.cpp",
 "11122": "EasternKingdoms/Stratholme/stratholme.cpp",
+"11627": "Kalimdor/zone_desolace.cpp",
+"14500": "Custom/Classic/world/classic_npc_j_eevee.cpp",
 "15001": "Battlegrounds/ArathiBasin/battleground_arathi_basin.cpp",
 "15002": "Battlegrounds/ArathiBasin/battleground_arathi_basin.cpp",
 "15003": "Battlegrounds/ArathiBasin/battleground_arathi_basin.cpp",
@@ -2805,6 +2940,7 @@
 "16166": "Custom/Classic/instances/blackrock_depths/classic_instance_blackrock_depths.cpp",
 "17090": "OutdoorPvP/OutdoorPvPSI.cpp",
 "17243": "Kalimdor/zone_azuremyst_isle.cpp",
+"17804": "Custom/Classic/eastern_kingdoms/classic_stormwind_rendezvous.cpp",
 "17894": "Outland/CoilfangReservoir/TheUnderbog/boss_swamplord_muselek.cpp",
 "17915": "Custom/Classic/instances/stratholme/classic_boss_order_of_silver_hand.cpp",
 "18199": "OutdoorPvP/OutdoorPvPSI.cpp",
@@ -2852,6 +2988,9 @@
 "137009": "KulTiras/zone_boralus.cpp",
 "137066": "KulTiras/zone_boralus.cpp",
 "137877": "KulTiras/zone_boralus.cpp",
+"139001": "OutdoorPvP/OutdoorPvPEP.cpp",
+"139003": "OutdoorPvP/OutdoorPvPEP.cpp",
+"139005": "OutdoorPvP/OutdoorPvPEP.cpp",
 "155607": "ExilesReach/zone_exiles_reach.cpp",
 "156518": "ExilesReach/zone_exiles_reach.cpp",
 "160561": "World/areatrigger_scripts.cpp",
@@ -2872,6 +3011,8 @@
 "256247": "Custom/Classic/world/classic_npcs_special.cpp",
 "256634": "Custom/Classic/world/classic_npcs_special.cpp",
 "257964": "Custom/Classic/world/classic_spell_scripts.cpp",
+"260417": "Custom/Classic/world/classic_forever_quest_mechanics.cpp",
+"262006": "Custom/Classic/world/classic_forever_quest_mechanics.cpp",
 "262036": "Custom/Classic/world/classic_forever_quest_mechanics.cpp",
 "263277": "Custom/Classic/world/classic_forever_quest_mechanics.cpp",
 "263458": "Custom/Classic/world/classic_forever_quest_mechanics.cpp",
@@ -8136,6 +8277,24 @@
 "classic_at_rohashi_wind": [
 1256704
 ],
+"classic_aura_barrow_sayaad_out_with_a_bang": [
+1292406
+],
+"classic_aura_barrow_umbrinoth_mark_of_doom": [
+1296053
+],
+"classic_aura_chillhowl_stalagmite_upheaval_mark": [
+1305105
+],
+"classic_aura_hyjal_bandalar_thorns": [
+1330887
+],
+"classic_aura_hyjal_kathris_soul_rip": [
+1269557
+],
+"classic_boss_alcaz_prison": [
+15716
+],
 "classic_boss_alzzin_the_wildshaper": [
 7948,
 10101,
@@ -8207,11 +8366,14 @@
 ],
 "classic_boss_bmh_behemoth": [
 1244484,
+1245095,
 1245119,
-1245154
+1245154,
+1245164
 ],
 "classic_boss_bmh_bloodmane": [
 1245324,
+1245338,
 1245883
 ],
 "classic_boss_bmh_bonesnout": [
@@ -8219,10 +8381,13 @@
 1244416,
 1277406
 ],
+"classic_boss_bmh_impaan": [
+1243312
+],
 "classic_boss_bmh_unbound_spirit": [
 1247237,
-1247252,
 1248008,
+1248083,
 1248131
 ],
 "classic_boss_bmh_varrox": [
@@ -8233,7 +8398,8 @@
 ],
 "classic_boss_bmh_withermaw": [
 1242884,
-1242907
+1242907,
+1302783
 ],
 "classic_boss_boss_ras_frostwhisper": [
 8398,
@@ -8260,7 +8426,7 @@
 "classic_boss_cannon_master_willey": [
 10101,
 15615,
-20463
+16496
 ],
 "classic_boss_chorush": [
 8376,
@@ -8286,8 +8452,7 @@
 ],
 "classic_boss_cod_arcanic_enigma": [
 8988,
-1240869,
-1304455
+1240869
 ],
 "classic_boss_cod_atrexis": [
 3391,
@@ -8468,8 +8633,8 @@
 24690
 ],
 "classic_boss_halycon": [
-10887,
-14099
+3391,
+13738
 ],
 "classic_boss_heigan": [
 29310,
@@ -8483,7 +8648,7 @@
 8260,
 8269,
 8989,
-15496
+22540
 ],
 "classic_boss_high_inquisitor_fairbanks": [
 8282,
@@ -8504,12 +8669,8 @@
 28881
 ],
 "classic_boss_highlord_omokk": [
-18106,
-18368,
-20686,
-22356,
-24317,
-24375
+8269,
+10101
 ],
 "classic_boss_houndmaster_loksey": [
 6742,
@@ -8522,11 +8683,82 @@
 26068,
 26180
 ],
+"classic_boss_hyjal_council_of_thorns": [
+1280471,
+1280472,
+1280564,
+1280634,
+1280669,
+1281781,
+1289125,
+1289129,
+1289133,
+1289136,
+1289137,
+1289140,
+1289141,
+1289142,
+1289143,
+1289144,
+1289145,
+1289238
+],
+"classic_boss_hyjal_elder_minderel": [
+1288558,
+1289941
+],
+"classic_boss_hyjal_gharalis": [
+1263086,
+1263129,
+1263726,
+1287664,
+1298627
+],
+"classic_boss_hyjal_sylvestris_stormwraith": [
+1272594,
+1272758,
+1272771,
+1272794,
+1272804,
+1272959,
+1272973,
+1272982,
+1289125,
+1307008
+],
+"classic_boss_hyjal_time_lost_battalion": [
+1290729,
+1290793,
+1291019,
+1291026,
+1291080,
+1291107,
+1291146,
+1291148,
+1313152
+],
+"classic_boss_hyjal_wild_king": [
+1268774,
+1268815,
+1268826,
+1269150,
+1269185,
+1269525,
+1269585,
+1269603,
+1269624,
+1269767,
+1269877,
+1269904,
+1289125,
+1294510
+],
 "classic_boss_illucia_barov": [
-6215,
-15487,
-18671,
-20603
+12528,
+12542,
+14515,
+17289,
+18671
 ],
 "classic_boss_immol_thar": [
 5568,
@@ -8534,11 +8766,12 @@
 16128
 ],
 "classic_boss_instructor_malicia": [
-9889,
-10917,
-10929,
-11672,
-17831
+8362,
+13747,
+15586,
+17831,
+17843,
+18376
 ],
 "classic_boss_interrogator_vishas": [
 2767
@@ -8551,6 +8784,18 @@
 "classic_boss_jandice_barov": [
 16098,
 26096
+],
+"classic_boss_jarien_sothos_base": [
+12169,
+15284,
+15655,
+15749,
+16856,
+20812,
+22575,
+27641,
+27646,
+27650
 ],
 "classic_boss_jeklik": [
 6605,
@@ -8573,19 +8818,24 @@
 24309,
 24466
 ],
+"classic_boss_kds_ashka": [
+9128,
+12057,
+1282076
+],
 "classic_boss_kds_mugg": [
 1282386,
 1282393,
 1282394,
 1282397,
-1283413,
 1284435
 ],
 "classic_boss_kds_nargurk": [
-7645,
-1283266,
-1283362,
-1308318
+1280259,
+1280356
+],
+"classic_boss_kds_zarmok": [
+8599
 ],
 "classic_boss_kelthuzad": [
 27808,
@@ -8596,6 +8846,11 @@
 28479,
 28498,
 29423
+],
+"classic_boss_khalith_dreadspinner": [
+1303979,
+1308194,
+1308207
 ],
 "classic_boss_king_gordok": [
 15572,
@@ -8634,7 +8889,6 @@
 30281
 ],
 "classic_boss_lord_alexei_barov": [
-15570,
 17820
 ],
 "classic_boss_lord_hel_nurath": [
@@ -8646,8 +8900,8 @@
 "classic_boss_lorekeeper_polkelt": [
 8245,
 12038,
-18151,
-24928
+18149,
+18151
 ],
 "classic_boss_lucifron": [
 19460,
@@ -8676,8 +8930,8 @@
 16793
 ],
 "classic_boss_magmus": [
-13900,
-24375
+15593,
+15668
 ],
 "classic_boss_majordomo": [
 19484,
@@ -8737,6 +8991,26 @@
 15587,
 15654
 ],
+"classic_boss_mor_grayhoof": [
+15605,
+20663,
+22271,
+27527,
+27530,
+27532,
+27543,
+27545,
+27546,
+27551,
+27553,
+27554,
+27555,
+27556,
+27557,
+27564,
+27567,
+27737
+],
 "classic_boss_mr_smite": [
 3391,
 6432,
@@ -8760,7 +9034,9 @@
 ],
 "classic_boss_nerubenkan": [
 4962,
-6016
+6016,
+16795,
+17235
 ],
 "classic_boss_noth": [
 29212,
@@ -8777,8 +9053,9 @@
 29268
 ],
 "classic_boss_noxxion": [
+10966,
 21687,
-22916
+21707
 ],
 "classic_boss_onyxia": [
 15847,
@@ -8790,7 +9067,9 @@
 19983,
 22191,
 22197,
-22686
+22686,
+1335243,
+1335469
 ],
 "classic_boss_ossirian": [
 25160,
@@ -8813,10 +9092,9 @@
 26617
 ],
 "classic_boss_overlord_wyrmthalak": [
-11130,
-20686,
-20691,
-23511
+12887,
+15663,
+16244
 ],
 "classic_boss_patchwerk": [
 20477,
@@ -8876,7 +9154,8 @@
 "classic_boss_relic_guardian": [
 8078,
 8374,
-10101
+10101,
+11876
 ],
 "classic_boss_renataki": [
 3391,
@@ -8904,9 +9183,8 @@
 27680
 ],
 "classic_boss_shadow_hunter_voshgajin": [
-16708,
-20691,
-24673
+16097,
+16098
 ],
 "classic_boss_shazzrah": [
 19712,
@@ -8993,17 +9271,18 @@
 ],
 "classic_boss_the_beast": [
 14100,
-14144,
+15570,
+16144,
 16636,
 16710,
 16785,
 16788
 ],
 "classic_boss_the_ravenian": [
-10101,
 15550,
-20691,
-25174
+15584,
+17963,
+18670
 ],
 "classic_boss_thekal": [
 8269,
@@ -9107,10 +9386,7 @@
 ],
 "classic_boss_warmaster_voone": [
 10966,
-15284,
-15615,
 15618,
-15708,
 16075,
 16076
 ],
@@ -9150,9 +9426,6 @@
 ],
 "classic_go_blackrock_altar": [
 16532
-],
-"classic_go_camp_chair": [
-1289723
 ],
 "classic_go_field_repair_bot_74A": [
 22864
@@ -9203,6 +9476,12 @@
 ],
 "classic_instance_blackrock_spire_InstanceScript": [
 15282
+],
+"classic_instance_city_of_dalaran": [
+1303315
+],
+"classic_instance_city_of_dalaran_InstanceScript": [
+1303315
 ],
 "classic_instance_onyxia_lair": [
 17646
@@ -9497,6 +9776,10 @@
 14516,
 15749
 ],
+"classic_npc_blackmaw_profane_totem": [
+1247237,
+1247916
+],
 "classic_npc_blackwing_technician": [
 22334,
 22335
@@ -9505,6 +9788,12 @@
 11542,
 12158,
 12159
+],
+"classic_npc_bmh_bramblesnap": [
+1247252,
+1247998,
+1248000,
+1248001
 ],
 "classic_npc_bmh_clawbert": [
 1244951,
@@ -9573,6 +9862,9 @@
 "classic_npc_esprit_vaudou": [
 24050
 ],
+"classic_npc_forever_unstable_mana_rift": [
+1291644
+],
 "classic_npc_golem_lord_argelmach": [
 15305,
 15507,
@@ -9606,6 +9898,10 @@
 24053,
 24065
 ],
+"classic_npc_hamhock": [
+421,
+6742
+],
 "classic_npc_highprotectorlorik": [
 8990,
 10833,
@@ -9615,6 +9911,30 @@
 ],
 "classic_npc_hun_summoned_hawk": [
 415431
+],
+"classic_npc_hyjal_alaro": [
+1315286
+],
+"classic_npc_hyjal_basaltus_boulder": [
+1291088
+],
+"classic_npc_hyjal_kathris_spirit": [
+1287735
+],
+"classic_npc_hyjal_minderel_huntress": [
+1288471,
+1300821,
+1306794
+],
+"classic_npc_hyjal_wild_spirit": [
+1269508
+],
+"classic_npc_j_eevee_dreadsteed": [
+7791,
+23140
+],
+"classic_npc_j_eevee_scholomance": [
+7791
 ],
 "classic_npc_jinxed_voodoo_pile": [
 24178
@@ -9728,8 +10048,21 @@
 14514,
 15659
 ],
+"classic_npc_revered_champion": [
+11597,
+418506,
+459621,
+459623
+],
 "classic_npc_rocknot": [
 14872
+],
+"classic_npc_rol_statue_stalker": [
+1264377,
+1264400,
+1264401,
+1264413,
+1265983
 ],
 "classic_npc_sarilus_foulborne": [
 6488,
@@ -9770,6 +10103,10 @@
 6634,
 12555,
 16457
+],
+"classic_npc_terenthis": [
+4093,
+13236
 ],
 "classic_npc_tesla_coil": [
 28096,
@@ -9884,8 +10221,14 @@
 28234,
 28364
 ],
+"classic_spell_ancient_of_decay_putrefaction": [
+1315449
+],
 "classic_spell_campfire_rest": [
 1289723
+],
+"classic_spell_chillhowl_stalagmite_upheaval": [
+1310274
 ],
 "classic_spell_dru_bloom": [
 1328622
@@ -9938,6 +10281,9 @@
 "classic_spell_hun_tame_beast_channel": [
 13481
 ],
+"classic_spell_hyjal_anara_starfall": [
+1294728
+],
 "classic_spell_item_claymore_of_two_moons": [
 1319378,
 1319382
@@ -9956,6 +10302,10 @@
 "classic_spell_item_moonshadow_stave": [
 1300437,
 1300438
+],
+"classic_spell_item_prism_of_duality": [
+1308131,
+1308132
 ],
 "classic_spell_item_shrink_ray": [
 13003,
@@ -10024,6 +10374,9 @@
 1310925,
 1328551
 ],
+"classic_spell_pal_holy_wrath_stun": [
+429147
+],
 "classic_spell_pal_illumination": [
 20272
 ],
@@ -10054,9 +10407,6 @@
 ],
 "classic_spell_pal_vindication": [
 440667
-],
-"classic_spell_plainsrunning": [
-1299038
 ],
 "classic_spell_pri_blessed_recovery": [
 27813
@@ -10227,6 +10577,9 @@
 "classic_spell_winter_veil_reindeer_transformation": [
 25858,
 25859
+],
+"classic_spell_zg_brazier_of_madness": [
+25039
 ],
 "classic_spell_zg_hakkar_blood_siphon": [
 24322,

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **What the core's scripts do is read again from core b36369c2a0 (ForeverCore 0.1.44).** Hyjal Summit's bosses (3337 to
+  3349) are tied to their creatures, 851 creatures count as summoned by a script (819 before) and 12,363 spells as
+  handled by the core (12,151 before), so the new raids' fights no longer read as missing. The analysis runs again
+  by itself after the redeploy.
 - **The Barrow Deeps joins the First raids phase.** The phase file named it "Barrow Deeps" while the client calls
   it "The Barrow Deeps", so the raid matched nothing and showed no phase. It is named as the client names it, and
   both new raids are listed by map id too (2981 Hyjal Summit, 3052 The Barrow Deeps).
